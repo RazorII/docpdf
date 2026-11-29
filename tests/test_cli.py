@@ -6,6 +6,7 @@ import json
 import platform
 import subprocess
 import sys
+import warnings
 
 import pytest
 
@@ -152,6 +153,11 @@ def test_times_and_courier_are_stand_ins_not_swaps(tmp_path, capsys, libreoffice
         notes = [n for n in r["notes"] if "stood in" in n]
         assert len(notes) == len(r["stand_ins"]), r["notes"]
         assert all(" is on this Mac, but LibreOffice can't use it" in n for n in notes), notes
+    else:
+        # Not a failure: it tells the next CI run's warnings summary which fonts this LibreOffice used for Times and
+        # Courier, so the no-swap promise can be extended to it once that's known.
+        warnings.warn(f"Times and Courier on {sys.platform}: unexpected_fonts={r['unexpected_fonts']!r}, "
+                      f"stand_ins={r['stand_ins']!r}, warnings={r['warnings']!r}", UserWarning, stacklevel=1)
 
 
 def test_several_files_one_bad(tmp_path, capsys, libreoffice):
