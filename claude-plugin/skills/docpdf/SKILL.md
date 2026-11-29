@@ -7,7 +7,7 @@ description: Convert Word documents (.docx, .doc, .rtf, .odt) to PDF from the co
 
 docpdf converts a document, then checks the result: the page count Word recorded against the PDF's, the fonts the document asks for against the fonts in the PDF, that every paragraph of text made it in, and that no picture went missing. A conversion can "succeed" and still be wrong, so the checks, and a look at the pages when it's worth it, are part of the job.
 
-This skill needs **docpdf 0.1.8 or newer**, and **LibreOffice, which is required**: docpdf can't convert anything without it. It works wherever you can run shell commands: Claude Code on macOS, Windows or Linux, and claude.ai's own sandbox (tested 2026-10-23: Ubuntu 24.04, LibreOffice 24.2 already installed, uv available).
+This skill needs **docpdf 0.1.9 or newer**, and **LibreOffice, which is required**: docpdf can't convert anything without it. It works wherever you can run shell commands: Claude Code on macOS, Windows or Linux, and claude.ai's own sandbox (tested 2026-10-23: Ubuntu 24.04, LibreOffice 24.2 already installed, uv available).
 
 ## 1. Find docpdf, or install it
 
@@ -16,34 +16,34 @@ uv and pipx put the command in `~/.local/bin`, which often isn't on the shell's 
 1. `docpdf --version`
 2. If that's not found: `~/.local/bin/docpdf --version` (on Windows, `%USERPROFILE%\.local\bin\docpdf.exe --version`), or `"$(uv tool dir --bin)/docpdf" --version` when uv is installed.
 
-Whichever works, use that exact command for everything below. If it reports a version older than 0.1.8, install this release over it with the matching command below (a plain `uv tool upgrade` doesn't move an install to a new release).
+Whichever works, use that exact command for everything below. If it reports a version older than 0.1.9, install this release over it with the matching command below (a plain `uv tool upgrade` doesn't move an install to a new release).
 
 Only if none of them works, install this release. Each command downloads this release's wheel from its GitHub release into `~/.local/bin`, checks it against its pinned SHA-256, installs that file and deletes it. A download that doesn't match is deleted before anything is installed, so never skip or edit the check. Prefer uv, then pipx, then pip, and run exactly one of these. On macOS and Linux:
 
 ```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && uv tool install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.9-py3-none-any.whl" | shasum -a 256 -c - && uv tool install --force ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
 ```
 
 ```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && pipx install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.9-py3-none-any.whl" | shasum -a 256 -c - && pipx install --force ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
 ```
 
 ```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && python3 -m pip install --user ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.9-py3-none-any.whl" | shasum -a 256 -c - && python3 -m pip install --user ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
 ```
 
 On Windows (Claude Code's shell there is Git Bash, which has no `shasum`, so the check uses Windows' own `certutil`):
 
 ```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.8-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && uv tool install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.9-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && uv tool install --force ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
 ```
 
 ```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.8-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && pipx install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.9-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && pipx install --force ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
 ```
 
 ```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.8-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && python -m pip install --user ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.9-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && python -m pip install --user ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
 ```
 
 The wheel needs no git, so a Mac without Apple's developer tools installs it too. In a sandbox whose Python refuses pip with "externally-managed-environment" (claude.ai's does), use uv.
