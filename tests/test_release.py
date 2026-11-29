@@ -123,7 +123,7 @@ def test_every_install_line_is_this_releases_wheel(doc: Path):
             f"{doc.name}: an unchecked install: {line}"
 
 
-def test_the_skill_and_the_plugin_readme_pin_the_wheel_by_one_sha256_and_the_readme_by_none():
+def test_one_wheel_pin_in_skill_and_plugin_readme():
     skill, plugin, readme = (p.read_text(encoding="utf-8") for p in (SKILL, PLUGIN_README, README))
     pins = _pins(skill)
     assert len(pins) == 1 and _pins(plugin) == pins, (pins, _pins(plugin))
