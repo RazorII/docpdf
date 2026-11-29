@@ -10,6 +10,7 @@
 # `git push --follow-tags` skips lightweight tags, which is how v0.1.1 to v0.1.3 stayed local.
 #
 # Before anything is tagged this script refuses unless:
+#   - RELEASE_SCAN names a command that is found (below); it is checked before anything else runs;
 #   - the version is X.Y.Z and src/docpdf/__init__.py's __version__ line says it;
 #   - tests/test_release.py passes, the tree is clean, and this checkout is on main;
 #   - every commit that isn't on GitHub's main yet, and the name and email git will put on the tag,
@@ -22,7 +23,8 @@
 #     its wheel can never change;
 #   - Gate 3: the wheel built from HEAD (tools/pin_wheel.py --check, which builds it from a clean
 #     export of HEAD) is the one the skill and the plugin README pin: its SHA-256 is hashed again
-#     here, from the very file this script uploads, and compared with both pins.
+#     here, from the very file this script uploads, and compared with both pins;
+#   - Gate 4: the release scan (RELEASE_SCAN) finds nothing in that wheel.
 # Then it makes the annotated tag (a rerun accepts this release's own annotated tag at HEAD), checks
 # the tagger like the commits, pushes the branch and the tag in one --atomic push, and checks the
 # tag is on GitHub. Then, in GitHub's documented order for immutable releases: it creates the
@@ -33,12 +35,23 @@
 # stops the release until that asset is deleted on GitHub. A published release is never edited to
 # change what it ships: a mistake is fixed by the next patch version.
 #
-# usage: scripts/release.sh X.Y.Z
+# usage: RELEASE_SCAN='<command> [args...]' scripts/release.sh X.Y.Z
 # Environment: PYTHON (default python3) has docpdf[test] installed; uv is on PATH (or UV names it)
 # for tools/pin_wheel.py's build; LibreOffice is installed (or DOCPDF_SOFFICE names it) for Gate 1.
+# RELEASE_SCAN is required: the maintainer's release scan, a command (split on whitespace, never
+# globbed; one line) that is run with the built wheel as its last argument (a relative command path
+# is taken from where you start the script). A non-zero exit stops the release before anything is
+# tagged. Without RELEASE_SCAN, or when its command isn't found, the script refuses to run at all.
 set -euo pipefail
-v="${1:?usage: scripts/release.sh X.Y.Z}"
+v="${1:?usage: RELEASE_SCAN='<command> [args...]' scripts/release.sh X.Y.Z}"
 [[ "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "not a version: $v" >&2; exit 1; }
+no_scan="RELEASE_SCAN must hold the release scan command, which gets the built wheel as its argument; refusing to release"
+[ -n "${RELEASE_SCAN:-}" ] || { echo "RELEASE_SCAN is unset or empty. $no_scan" >&2; exit 1; }
+case "$RELEASE_SCAN" in *$'\n'*) echo "RELEASE_SCAN holds more than one line. $no_scan" >&2; exit 1 ;; esac
+read -ra scan <<< "$RELEASE_SCAN"
+[ ${#scan[@]} -gt 0 ] || { echo "RELEASE_SCAN holds no command. $no_scan" >&2; exit 1; }
+case "${scan[0]}" in /*) ;; */*) scan[0]="$PWD/${scan[0]}" ;; esac   # the script cds to the repo top below
+command -v -- "${scan[0]}" >/dev/null || { echo "RELEASE_SCAN's command isn't found: ${scan[0]}. $no_scan" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
 grep -qE "^__version__ = \"${v//./\\.}\"([[:space:]]|\$)" src/docpdf/__init__.py \
   || { echo "src/docpdf/__init__.py is not at $v" >&2; exit 1; }
@@ -252,6 +265,8 @@ sha="$(helper wheel "$work/dist" "$name")"
 wheel="$work/dist/$name"
 echo "$name is the wheel the skill pins, sha256:$sha"
 
+# Gate 4: the release scan on the wheel this release ships.
+"${scan[@]}" "$wheel" || { echo "the release scan stopped the release: see its findings above" >&2; exit 1; }
 
 # The tag. A rerun after a failed push finds its own annotated tag already at HEAD and pushes it
 # again. A tag anywhere else, or a lightweight one, stops here, and git tag -a never replaces one.

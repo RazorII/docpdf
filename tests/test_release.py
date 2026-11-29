@@ -13,14 +13,15 @@ gate (tools/pin_wheel.py --check), not a unit test's. pyproject.toml pins the bu
 commit builds one wheel, byte for byte) and caps every runtime dependency below a major it hasn't been tested on.
 
 The rest checks the release machinery itself, never against GitHub: ``scripts/release.sh`` runs against a fake
-``git``, ``gh``, ``tools/pin_wheel.py`` and test suite in a temporary repo. It refuses to tag on every gate: a
-version that isn't X.Y.Z or isn't ``__version__``, a failing tests/test_release.py, a dirty tree, a checkout
+``git``, ``gh``, ``tools/pin_wheel.py``, test suite and release scan in a temporary repo. Without a RELEASE_SCAN
+command it can find (unset, empty, more than one line, no command, not found) it runs nothing at all; a relative
+command is taken from where the script starts. It refuses to tag on every gate: a version that isn't X.Y.Z or isn't ``__version__``, a failing tests/test_release.py, a dirty tree, a checkout
 that isn't on main, an unset git identity, any author, committer or config name or email other than RazorII's
 noreply identity on the commits GitHub's main doesn't have yet (all commits when there is no main; a failure to
 ask GitHub stops instead of counting as "no main"), a main this checkout lacks, a skipped or failed test anywhere
 in the suite, immutable releases off (a 404 or ``enabled: false``), a gh failure reported as itself, a failed
 ``pin_wheel.py --check``, a wheel of another name, a skill or plugin README that pins anything but the built
-wheel, a tag elsewhere or a lightweight one, and a tagger other than RazorII's noreply identity; after the tag, a
+wheel, a failed release scan (which gets the very wheel that is uploaded), a tag elsewhere or a lightweight one, and a tagger other than RazorII's noreply identity; after the tag, a
 failed push, a tag that didn't reach GitHub, more than one release for the tag, a draft that holds anything but
 the wheel at its pinned digest (left by an earlier run, or uploaded wrong), and a published release that isn't
 immutable or doesn't hold the wheel. The release goes out in GitHub's order for immutable releases (draft,
@@ -217,7 +218,9 @@ def test_release_sh_is_the_release_core_with_docpdfs_gates():
     text = (SCRIPTS / "release.sh").read_text(encoding="utf-8")
     for line in ('[[ "$v" =~ ^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]]',
                  'src/docpdf/__init__.py',
-                 'usage: scripts/release.sh X.Y.Z',
+                 'usage: RELEASE_SCAN=\'<command> [args...]\' scripts/release.sh X.Y.Z',
+                 'read -ra scan <<< "$RELEASE_SCAN"',
+                 '"${scan[@]}" "$wheel"',
                  'publisher="RazorII"',
                  f'noreply="{NOREPLY}"',
                  'range=FETCH_HEAD..HEAD',
@@ -241,10 +244,13 @@ def test_release_sh_is_the_release_core_with_docpdfs_gates():
                  'gh release upload "$tag" "$wheel" --repo "$slug"',
                  'gh release edit "$tag" --repo "$slug" --draft=false'):
         assert line in text, line
-    # Nothing is uploaded over an asset, and nothing goes out before the suite, the setting and the pin have passed.
+    # Nothing is uploaded over an asset, and nothing goes out before the suite, the setting, the pin and the scan
+    # have passed; RELEASE_SCAN is checked before anything runs.
+    assert text.index('read -ra scan') < text.index('cd "$(git rev-parse --show-toplevel)"')
     assert "--clobber" not in text
     assert (text.index("helper no-skips") < text.index("immutable-releases\" >")
-            < text.index('"$py" tools/pin_wheel.py --check') < text.index('git tag -a "$tag"')
+            < text.index('"$py" tools/pin_wheel.py --check') < text.index('"${scan[@]}" "$wheel"')
+            < text.index('git tag -a "$tag"')
             < text.index("gh release create"))
     assert text.index("gh release upload") < text.index("--draft=false")
     low = text.lower()
@@ -450,6 +456,13 @@ data = os.environ.get("FAKE_WHEEL_BYTES", "the docpdf 0.2.0 wheel").encode()
 print(hashlib.sha256(data).hexdigest() + "  " + name)
 '''
 
+# The release scan logs its arguments and the SHA-256 of the file it was given last, the wheel.
+STUB_SCAN = '''#!/bin/sh
+for w; do :; done
+echo "scan $* sha256=$(shasum -a 256 "$w" | cut -d' ' -f1)" >> "$FAKE_LOG"
+exit "${FAKE_SCAN_RC:-0}"
+'''
+
 # One file of the suite. It logs its name and pytest's arguments, so a test can see which run it was in.
 STUB_TEST = '''
 import os
@@ -537,6 +550,8 @@ class FakeRelease:
         # release.sh waits on GitHub with `sleep 3`; the fakes answer at once, so the waits needn't.
         (self.bin / "sleep").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (self.bin / "sleep").chmod(0o755)
+        (self.bin / "scan").write_text(STUB_SCAN, encoding="utf-8")
+        (self.bin / "scan").chmod(0o755)
         self.state: dict[str, Any] = {
             "root": str(self.root), "porcelain": "", "user": "RazorII", "email": NOREPLY, "branch": "main",
             "commits": [_commit(pushed=True), _commit()], "remote_main": True, "fast_forward": True,
@@ -544,11 +559,15 @@ class FakeRelease:
             "immutable": True, "releases": [], "publish_immutable": True,
         }
 
-    def run(self, version: str | None = None, **env: str) -> subprocess.CompletedProcess[str]:
-        """Run release.sh from the temporary folder, the fakes first on PATH."""
+    def run(self, version: str | None = None, **env: str | None) -> subprocess.CompletedProcess[str]:
+        """Run release.sh from the temporary folder, the fakes first on PATH. RELEASE_SCAN is the stub scan unless
+        given; None unsets it."""
         self.state_path.write_text(json.dumps(self.state), encoding="utf-8")
         e = {k: v for k, v in os.environ.items()
-             if k not in {"VIRTUAL_ENV", "SOURCE_DATE_EPOCH", "PYTEST_ADDOPTS"}}
+             if k not in {"VIRTUAL_ENV", "SOURCE_DATE_EPOCH", "PYTEST_ADDOPTS", "RELEASE_SCAN"}}
+        scan = env.pop("RELEASE_SCAN", f"{self.bin / 'scan'} --strict")
+        if scan is not None:
+            e["RELEASE_SCAN"] = scan
         e.update(PATH=f"{self.bin}{os.pathsep}{e['PATH']}", FAKE_STATE=str(self.state_path), FAKE_LOG=str(self.log),
                  PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE="1", **env)
         proc = subprocess.run([_bash(), str(self.root / "scripts/release.sh"), version or self.VERSION],
@@ -606,7 +625,7 @@ def test_release_happy_path(rel: FakeRelease):
                                        "git log --format=%an%n%cn FETCH_HEAD..HEAD",
                                        "pytest test_cli " + SUITE_RUN,
                                        "gh api repos/RazorII/docpdf/immutable-releases",
-                                       "pin_wheel --check --out ",
+                                       "pin_wheel --check --out ", "scan --strict ",
                                        "git tag -a v0.2.0 -m docpdf 0.2.0", "git for-each-ref",
                                        "git push --atomic origin HEAD refs/tags/v0.2.0",
                                        "git ls-remote --exit-code --tags origin refs/tags/v0.2.0",
@@ -619,18 +638,51 @@ def test_release_happy_path(rel: FakeRelease):
     assert published["draft"] is False and published["immutable"] is True
     assert [(x["name"], x["digest"]) for x in published["assets"]] == [(WHEEL, f"sha256:{SHA}")]
     assert rel.state["tags"]["v0.2.0"]["tagger_email"] == NOREPLY
-    # The upload is the wheel pin_wheel.py built, under its wheel name, in the folder it was told to keep it in.
+    # The upload is the wheel pin_wheel.py built, under its wheel name, in the folder it was told to keep it in,
+    # and the release scan saw that very file.
     (pin,) = [c for c in rel.calls() if c.startswith("pin_wheel ")]
     (upload,) = [c for c in rel.calls() if c.startswith("gh release upload ")]
+    (scan,) = [c for c in rel.calls() if c.startswith("scan ")]
     wheel = upload.split()[4]
     assert wheel == pin.split()[-1] + "/" + WHEEL and upload.endswith(" --repo RazorII/docpdf")
+    assert scan == f"scan --strict {wheel} sha256={SHA}"
+
+
+@posix
+@pytest.mark.parametrize("scan, says", [
+    (None, "RELEASE_SCAN is unset or empty."),
+    ("", "RELEASE_SCAN is unset or empty."),
+    ("   ", "RELEASE_SCAN holds no command."),
+    ("scan --strict\nrm -rf /", "RELEASE_SCAN holds more than one line."),
+    ("no-such-release-scan --strict", "RELEASE_SCAN's command isn't found: no-such-release-scan."),
+    ("tools/scan", "RELEASE_SCAN's command isn't found: "),
+], ids=["unset", "empty", "blank", "two-lines", "not-found", "relative-not-found"])
+def test_without_a_release_scan_nothing_runs(rel: FakeRelease, scan: str | None, says: str):
+    proc = rel.run(RELEASE_SCAN=scan)
+    assert proc.returncode != 0 and says in proc.stderr, proc.stderr
+    assert "refusing to release" in proc.stderr
+    assert rel.calls() == [], "nothing may run before RELEASE_SCAN is checked"
+
+
+@posix
+def test_a_relative_release_scan_is_taken_from_where_the_script_starts(rel: FakeRelease):
+    proc = rel.run(RELEASE_SCAN="bin/scan --strict")              # the script starts in rel.tmp, then cds
+    assert proc.returncode == 0, proc.stderr
+    assert rel.ran("scan --strict ")
+
+
+@posix
+def test_a_failed_release_scan_tags_nothing(rel: FakeRelease):
+    proc = rel.run(FAKE_SCAN_RC="1")
+    assert proc.returncode != 0 and "the release scan stopped the release" in proc.stderr, proc.stderr
+    assert rel.ran("scan --strict ") and not rel.tagged() and not rel.changed_a_release()
 
 
 @posix
 def test_a_failed_pin_check_tags_nothing(rel: FakeRelease):
     proc = rel.run(FAKE_PIN_RC="1")
     assert proc.returncode != 0 and "pin_wheel: claude-plugin/README.md pins another wheel" in proc.stderr
-    assert not rel.tagged() and not rel.released()
+    assert not rel.ran("scan ") and not rel.tagged() and not rel.released()
 
 
 @posix
@@ -650,7 +702,7 @@ def test_the_uploaded_wheel_is_hashed_again_against_both_pins(rel: FakeRelease, 
     proc = rel.run()
     assert proc.returncode != 0 and f"{rel.DOCS[doc]} {says}" in proc.stderr, proc.stderr
     assert "tools/pin_wheel.py --write" in proc.stderr
-    assert not rel.tagged() and not rel.released()
+    assert not rel.ran("scan ") and not rel.tagged() and not rel.released()
 
 
 @posix
