@@ -14,6 +14,7 @@ is going to be printed, signed or sent:
 from __future__ import annotations
 
 import re
+import sys
 import zipfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -261,13 +262,43 @@ METRIC_COMPATIBLE = {
     "liberationsans": ("Liberation Sans", ("Arial", "Helvetica")),
     "liberationsansnarrow": ("Liberation Sans Narrow", ("Arial Narrow",)),
     "liberationserif": ("Liberation Serif", ("Times New Roman", "Times")),
-    "liberationmono": ("Liberation Mono", ("Courier New",)),
+    "liberationmono": ("Liberation Mono", ("Courier New", "Courier")),
     "arimo": ("Arimo", ("Arial", "Helvetica")),
     "tinos": ("Tinos", ("Times New Roman", "Times")),
     "cousine": ("Cousine", ("Courier New", "Courier")),
     "carlito": ("Carlito", ("Calibri",)),
     "caladea": ("Caladea", ("Cambria",)),
 }
+
+
+# macOS keeps Times and Courier in /System/Library/Fonts as document-support fonts: CoreText opens them by name, but
+# leaves them out of the list of available fonts, the only list LibreOffice's macOS renderer reads besides its own
+# and the document's embedded fonts. So on a Mac they're there and still get a stand-in (LibreOffice bug tdf#151883).
+MAC_DOCUMENT_SUPPORT = {"times", "courier"}
+
+
+def stand_in_note(original: str, used: str, platform: str = sys.platform) -> str:
+    """The note for a metric-compatible stand-in, worded for why the original wasn't used."""
+    if platform == "darwin" and _key(original) in MAC_DOCUMENT_SUPPORT:
+        return (
+            f"{original} is on this Mac, but LibreOffice can't use it (LibreOffice bug tdf#151883), so {used} "
+            f"stood in. It has the same letter widths, so lines and pages break as they would in {original}; "
+            "only the letter shapes differ slightly."
+        )
+    return (
+        f"{original} isn't on this computer, so {used} stood in. It has the same letter widths, "
+        "so lines and pages break exactly as in Word; only the letter shapes differ slightly."
+    )
+
+
+def fonts_unchecked_note(suffix: str) -> str:
+    """Why the font check couldn't run on this file, for a file whose fonts docpdf couldn't read."""
+    if suffix.lower() == ".doc":
+        return (
+            "The fonts weren't checked: docpdf can't read which fonts a binary .doc asks for, so a swapped font "
+            "wouldn't show up here. Saved as .docx, the same document gets the font check."
+        )
+    return "The fonts weren't checked: docpdf found no font names in this file."
 
 
 def _family_key(embedded: str) -> str:

@@ -1,5 +1,6 @@
 [build-system]
-requires = ["hatchling>=1.27"]
+# Exact pin: a given commit then builds the same wheel byte for byte, and the skill checks that wheel's SHA-256.
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -20,7 +21,9 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Office/Business :: Office Suites",
 ]
-dependencies = ["pypdf>=4"]
+# One major, the one this release was tested on: a new pypdf major reaches fresh installs only after a release has
+# tested it.
+dependencies = ["pypdf>=7,<8"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]

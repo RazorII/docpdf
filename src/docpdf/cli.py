@@ -14,7 +14,15 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import __version__
-from .checks import fonts_not_in_pdf, read_pdf, read_source, stand_ins, unexpected_fonts
+from .checks import (
+    fonts_not_in_pdf,
+    fonts_unchecked_note,
+    read_pdf,
+    read_source,
+    stand_in_note,
+    stand_ins,
+    unexpected_fonts,
+)
 from .content import VISUAL_TRIGGERS, missing_text, read_content, read_pdf_content
 from .engines import Engine, EngineError, all_engines, get_engine
 
@@ -173,16 +181,15 @@ def _check(result: Result, src: Path, pdf: Path) -> None:
             result.problems.append("the page count differs")
 
     result.fonts_checked = source.fonts_checked
-    if source.fonts_checked:
+    if not source.fonts_checked:
+        result.notes.append(fonts_unchecked_note(src.suffix))
+    else:
         substitutes = unexpected_fonts(info.fonts, source.fonts)
         pairs, result.unexpected_fonts = stand_ins(substitutes, source.fonts, info.fonts)
         result.stand_ins = [{"requested": original, "used": used} for original, used in pairs]
         result.fonts_not_in_pdf = fonts_not_in_pdf(info.fonts, source.fonts, source.uses)
         for original, used in pairs:
-            result.notes.append(
-                f"{original} isn't on this computer, so {used} stood in. It has the same letter widths, "
-                "so lines and pages break exactly as in Word; only the letter shapes differ slightly."
-            )
+            result.notes.append(stand_in_note(original, used))
         if result.unexpected_fonts:
             covered = {original for original, _ in pairs}
             missing = [f for f in result.fonts_not_in_pdf if f not in covered]
@@ -293,8 +300,6 @@ def _print_human(r: Result) -> None:
         print(f"      {warning}")
     for note in r.notes:
         print(f"      Note: {note}")
-    if not r.fonts_checked:
-        print("      Fonts not checked: docpdf can't read the font list of this file type.")
     if r.visual_check.get("suggested"):
         print(f"      Worth a look at the pages: {', '.join(r.visual_check['reasons'])}.")
 

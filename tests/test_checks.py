@@ -5,7 +5,15 @@ from __future__ import annotations
 import zipfile
 
 from conftest import make_docx, make_rtf
-from docpdf.checks import fonts_not_in_pdf, font_was_requested, read_source, unexpected_fonts
+from docpdf.checks import (
+    font_was_requested,
+    fonts_not_in_pdf,
+    fonts_unchecked_note,
+    read_source,
+    stand_in_note,
+    stand_ins,
+    unexpected_fonts,
+)
 
 
 def test_reads_word_page_count_and_fonts(tmp_path):
@@ -137,3 +145,26 @@ def test_style_only_fonts_rank_after_fonts_on_text(tmp_path):
     info = read_source(doc)
     assert info.uses["Tahoma"] > 0 and info.uses["Calibri"] == 0
     assert fonts_not_in_pdf({"DejaVuSans"}, info.fonts, info.uses)[0] == "Tahoma"
+
+
+def test_courier_gets_liberation_mono_as_a_stand_in():
+    pairs, swaps = stand_ins(["LiberationMono"], {"Courier"}, {"LiberationMono"})
+    assert pairs == [("Courier", "Liberation Mono")] and swaps == []
+
+
+def test_times_gets_liberation_serif_as_a_stand_in():
+    pairs, swaps = stand_ins(["LiberationSerif"], {"Times"}, {"LiberationSerif"})
+    assert pairs == [("Times", "Liberation Serif")] and swaps == []
+
+
+def test_mac_note_for_times_and_courier_says_they_are_there():
+    for font, used in (("Times", "Liberation Serif"), ("Courier", "Liberation Mono")):
+        note = stand_in_note(font, used, platform="darwin")
+        assert note.startswith(f"{font} is on this Mac, but LibreOffice can't use it") and "tdf#151883" in note
+        assert "isn't on this computer" in stand_in_note(font, used, platform="linux")
+    assert "isn't on this computer" in stand_in_note("Calibri", "Carlito", platform="darwin")
+
+
+def test_unchecked_fonts_note_names_the_doc_case():
+    assert "binary .doc" in fonts_unchecked_note(".DOC")
+    assert "found no font names" in fonts_unchecked_note(".rtf")

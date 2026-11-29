@@ -20,7 +20,9 @@ Any of these prints a warning. With `--strict` it fails instead, so a script can
 
 docpdf also says when the pages are worth a look. Pictures, text boxes, drawn shapes, floating objects, columns and charts are where a converter is most likely to put something in the wrong place, and no automatic check sees a logo that moved. When a document has any of them, or a check failed, the output ends with `Worth a look at the pages:` and the reasons (`visual_check` in `--json`, with `image_pages` listing the pages that hold pictures).
 
-Not every substitute is a problem. Some free fonts are drawn with exactly the same letter widths as a commercial one: Carlito for Calibri, Caladea for Cambria, Liberation Sans, Serif and Mono for Arial, Times New Roman and Courier New. LibreOffice ships them and uses them when the original is missing. Lines and pages then break exactly as in Word, so docpdf prints a note rather than a warning, and `--strict` still passes.
+Not every substitute is a problem. Some free fonts are drawn with exactly the same letter widths as a commercial one: Carlito for Calibri, Caladea for Cambria, Liberation Sans, Serif and Mono for Arial, Times New Roman and Courier New (and for Helvetica, Times and Courier). LibreOffice ships them and uses them when the original is missing. Lines and pages then break exactly as in Word, so docpdf prints a note rather than a warning, and `--strict` still passes.
+
+On a Mac, Times and Courier come out as Liberation Serif and Liberation Mono even though macOS has both: they're among macOS's document-support fonts, which LibreOffice can't use ([tdf#151883](https://bugs.documentfoundation.org/show_bug.cgi?id=151883)). docpdf says so in its note rather than calling them missing. Documents from Pages and TextEdit ask for Times, so expect that note on them.
 
 Fonts embedded in the Word file itself are used, so a document that carries its own fonts converts correctly even where they aren't installed (tested with LibreOffice 26.8 on macOS).
 
@@ -73,7 +75,7 @@ docpdf --engines                   # list the converters installed
 
 An existing PDF is never replaced unless you pass `--overwrite`. The original document is never touched: docpdf converts a copy in a temporary folder.
 
-Formats: `.docx`, `.doc`, `.rtf` and `.odt`. The font check covers `.docx`, `.rtf` and `.odt`; the text, picture and layout checks cover `.docx` and `.odt`. The page-count check needs a `.docx` whose saving app recorded a page count, which Word always does.
+Formats: `.docx`, `.doc`, `.rtf` and `.odt`. The font check covers `.docx`, `.rtf` and `.odt`, and a `.doc` gets a note saying its fonts weren't checked; the text, picture and layout checks cover `.docx` and `.odt`. The page-count check needs a `.docx` whose saving app recorded a page count, which Word always does.
 
 | Exit code | Meaning |
 |---|---|

@@ -126,6 +126,30 @@ def test_rtf_odt_and_doc(tmp_path, capsys, libreoffice):
     assert code == cli.EXIT_OK, data
     pages = {r["source"].rsplit(".", 1)[1]: r["pages"] for r in data["results"]}
     assert pages == {"rtf": 1, "odt": 2, "doc": 2}
+    doc = next(r for r in data["results"] if r["source"].endswith(".doc"))
+    assert not doc["fonts_checked"]
+    assert any("can't read which fonts a binary .doc asks for" in n for n in doc["notes"]), doc["notes"]
+
+
+def test_times_and_courier_are_stand_ins_not_swaps(tmp_path, capsys, libreoffice):
+    # Pages and TextEdit ask for "Times"; LibreOffice's macOS renderer can't use the Mac's own Times or Courier
+    # (tdf#151883) and draws Liberation Serif and Liberation Mono, which have the same letter widths. Elsewhere the
+    # original or a stand-in is used. Either way it's never a swap, and on a Mac the note doesn't claim they're missing.
+    rtf = tmp_path / "tc.rtf"
+    rtf.write_text(
+        "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\froman Times;}{\\f1\\fmodern Courier;}}"
+        "\\f0\\fs24 Times text\\par \\f1 Courier text\\par}",
+        encoding="ascii",
+    )
+    code, data = run_json(["--strict", rtf], capsys)
+    r = data["results"][0]
+    assert code == cli.EXIT_OK, r
+    assert r["unexpected_fonts"] == [], r
+    assert {s["requested"] for s in r["stand_ins"]} <= {"Times", "Courier"}, r["stand_ins"]
+    if sys.platform == "darwin":
+        notes = [n for n in r["notes"] if "stood in" in n]
+        assert len(notes) == len(r["stand_ins"]), r["notes"]
+        assert all(" is on this Mac, but LibreOffice can't use it" in n for n in notes), notes
 
 
 def test_several_files_one_bad(tmp_path, capsys, libreoffice):

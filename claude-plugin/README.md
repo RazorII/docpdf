@@ -11,7 +11,13 @@ Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PD
 ## What the plugin runs and downloads
 
 - The plugin itself is one skill: instructions that tell Claude how to use the `docpdf` command. It has no hooks, no MCP servers and no background processes.
-- If `docpdf` isn't installed, Claude installs the release this plugin belongs to from [github.com/RazorII/docpdf](https://github.com/RazorII/docpdf), pinned to its version tag, with uv, pipx or pip. Its only dependency is [pypdf](https://pypi.org/project/pypdf/), from PyPI.
+- If `docpdf` isn't installed, or is older than this plugin, Claude installs the release this plugin belongs to: the wheel attached to its [GitHub release](https://github.com/RazorII/docpdf/releases), checked against the SHA-256 written into the skill before anything is installed, with uv, pipx or pip. A download that doesn't match is deleted. With uv the command is:
+
+  ```
+  mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "728c10633c1fcbc5c595f4ff0bfd3e12e28b84f187acd3bda5c74d279fd003f9  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && uv tool install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+  ```
+
+  pipx and pip get the same download and check. docpdf's only dependency is [pypdf](https://pypi.org/project/pypdf/) 7, from PyPI.
 - If LibreOffice is missing, Claude offers to install it with your system's package manager (Homebrew, winget or apt), and only does so with your OK.
 - Conversion runs entirely on your machine. docpdf sends nothing anywhere and has no telemetry ([privacy policy](https://github.com/RazorII/docpdf/blob/main/PRIVACY.md)).
 - To check how a PDF looks, Claude may render its pages to images on your machine and look at them.
