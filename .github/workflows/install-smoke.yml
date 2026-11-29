@@ -1,0 +1,57 @@
+name: install-smoke
+
+# Installs a published release the way the plugin's skill does, on all three systems docpdf supports:
+# tools/try_install_lines.py takes the skill's own uv install line for the runner's system (shasum on
+# macOS and Linux, certutil on Windows, under Git Bash, the shell Claude Code uses there), runs it as
+# written, and checks that the installed command reports the tag's version and that the same line with
+# a wrong SHA-256 installs nothing. The tag is checked out only to read its skill and that script;
+# nothing of the checkout is installed.
+#
+# Safety: started by hand only (workflow_dispatch), with a read-only token, no stored secrets, and a
+# checkout that keeps no credentials. The tag reaches the shell only through an environment
+# variable, and the checkout only after it matches vX.Y.Z. Action versions are pinned to commit
+# SHAs (tests/test_workflows.py).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to install (for example v0.1.9)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: install-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the input
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a release tag: $TAG"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.5"
+      - name: The skill's install line, as written, and a wrong SHA-256
+        run: |
+          grep -q "docpdf-${TAG#v}-py3-none-any.whl" claude-plugin/skills/docpdf/SKILL.md \
+            || { echo "::error::the skill at $TAG doesn't install docpdf ${TAG#v}"; exit 1; }
+          uv run --no-project python tools/try_install_lines.py
