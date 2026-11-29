@@ -14,7 +14,7 @@ Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PD
 - If `docpdf` isn't installed, or is older than this plugin, Claude installs the release this plugin belongs to: the wheel attached to its [GitHub release](https://github.com/RazorII/docpdf/releases), checked against the SHA-256 written into the skill before anything is installed, with uv, pipx or pip. A download that doesn't match is deleted. With uv the command is:
 
   ```
-  mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "728c10633c1fcbc5c595f4ff0bfd3e12e28b84f187acd3bda5c74d279fd003f9  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && uv tool install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+  mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && uv tool install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
   ```
 
   pipx and pip get the same download and check. docpdf's only dependency is [pypdf](https://pypi.org/project/pypdf/) 7, from PyPI.
