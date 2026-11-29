@@ -136,6 +136,21 @@ def test_the_skill_and_the_plugin_readme_pin_the_wheel_by_one_sha256_and_the_rea
     assert not HEX64.search(readme), "the root README carries a SHA-256"
 
 
+def test_the_root_readme_installs_this_releases_wheel_by_its_address():
+    """The root README's install lines are this release's wheel, never git: the hash isn't there (the wheel's
+    metadata embeds the README), so it points to the release page and the skill for it."""
+    readme = README.read_text(encoding="utf-8")
+    assert "git+" not in readme, "a git+ install needs git, which a Mac without the developer tools lacks"
+    assert not NOT_THE_WHEEL.search(readme), "an install from a source archive or the git way"
+    runs = [line for line in readme.splitlines() if INSTALLS.search(line) and " -e " not in line]
+    assert sorted(line.strip() for line in runs) == sorted([f"uv tool install {_wheel_url()}",
+                                                           f"pipx install {_wheel_url()}"]), runs
+    assert set(WHEEL_URL.findall(readme)) == {(__version__, __version__)}, WHEEL_URL.findall(readme)
+    assert f"[v{__version__} release](https://github.com/{SLUG}/releases/tag/v{__version__})" in readme
+    assert "SHA-256 is on the release page and in the" in readme and "with `--force`" in readme
+    assert "upgrade docpdf" not in readme, "an upgrade doesn't move an install to a new release's wheel"
+
+
 def _check_install_line(line: str, windows: bool = False) -> str:
     """curl, then the check (shasum, or certutil on Windows), then the installer, then rm; a failure deletes the
     download and fails. Returns the installer."""

@@ -44,14 +44,16 @@ The cause is a macOS trap. With `--headless`, LibreOffice switches to a renderer
 You need Python 3.9 or newer and **LibreOffice, which is required**: docpdf converts with it and can't convert anything without it.
 
 ```
-uv tool install git+https://github.com/RazorII/docpdf
+uv tool install https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl
 ```
 
 or with pipx:
 
 ```
-pipx install git+https://github.com/RazorII/docpdf
+pipx install https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl
 ```
+
+The wheel is attached to the [v0.1.8 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.8), which can't change once it's published. Its SHA-256 is on the release page and in the [plugin's skill](claude-plugin/skills/docpdf/SKILL.md), which checks every download against it before installing. Installing the wheel needs no git.
 
 LibreOffice:
 
@@ -61,7 +63,7 @@ LibreOffice:
 
 Run `docpdf --engines` to see what it found. If the shell says `docpdf` isn't found, uv put it in `~/.local/bin`, which isn't on your PATH yet: `uv tool update-shell` fixes that. If LibreOffice lives somewhere unusual, point `DOCPDF_SOFFICE` at its `soffice` binary.
 
-To update later: `uv tool upgrade docpdf` (or `pipx upgrade docpdf`).
+To update later, install the new release's wheel the same way, with `--force` added after `install`.
 
 ## Use
 
