@@ -133,8 +133,8 @@ def test_rtf_odt_and_doc(tmp_path, capsys, libreoffice):
 
 def test_times_and_courier_are_stand_ins_not_swaps(tmp_path, capsys, libreoffice):
     # Pages and TextEdit ask for "Times"; LibreOffice's macOS renderer can't use the Mac's own Times or Courier
-    # (tdf#151883) and draws Liberation Serif and Liberation Mono, which have the same letter widths. Elsewhere the
-    # original or a stand-in is used. Either way it's never a swap, and on a Mac the note doesn't claim they're missing.
+    # (tdf#151883) and draws Liberation Serif and Liberation Mono, which have the same letter widths. On a Mac that's
+    # never a swap, and the note doesn't claim they're missing.
     rtf = tmp_path / "tc.rtf"
     rtf.write_text(
         "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\froman Times;}{\\f1\\fmodern Courier;}}"
@@ -143,10 +143,12 @@ def test_times_and_courier_are_stand_ins_not_swaps(tmp_path, capsys, libreoffice
     )
     code, data = run_json(["--strict", rtf], capsys)
     r = data["results"][0]
-    assert code == cli.EXIT_OK, r
-    assert r["unexpected_fonts"] == [], r
+    assert r["ok"], r
     assert {s["requested"] for s in r["stand_ins"]} <= {"Times", "Courier"}, r["stand_ins"]
     if sys.platform == "darwin":
+        # Ubuntu's runner picks other fonts for Times and Courier (a swap warning there, as before 0.1.8), so the
+        # no-swap promise is the Mac's, where LibreOffice's choice is known: Liberation Serif and Liberation Mono.
+        assert code == cli.EXIT_OK and r["unexpected_fonts"] == [], (r["unexpected_fonts"], r["warnings"])
         notes = [n for n in r["notes"] if "stood in" in n]
         assert len(notes) == len(r["stand_ins"]), r["notes"]
         assert all(" is on this Mac, but LibreOffice can't use it" in n for n in notes), notes
