@@ -99,7 +99,7 @@ Always end with one short line about the pages, so the user knows what they're r
 
 ## Checking a Word document you made or edited
 
-When another skill has just written or changed a `.docx` and you want to see how it looks, render it with docpdf (`docpdf -o <scratch folder> file.docx`, then `pdftoppm`). On macOS this matters: a LibreOffice helper that forces `SAL_USE_VCLPLUGIN=svp` (Anthropic's `docx` skill does, in `scripts/office/soffice.py`) can't see the Mac's fonts, so its renders show substitute fonts and shifted line and page breaks. Judging layout from such a render leads to "fixing" problems that aren't there, or missing ones that are.
+When another skill has just written or changed a `.docx` and you want to see how it looks, render it with docpdf (`docpdf --json -o <scratch folder> file.docx`, then `pdftoppm`). On macOS this matters: a LibreOffice helper that forces `SAL_USE_VCLPLUGIN=svp` (Anthropic's `docx` skill does, in `scripts/office/soffice.py`) can't see the Mac's fonts, so its renders show substitute fonts and shifted line and page breaks. Judging layout from such a render leads to "fixing" problems that aren't there, or missing ones that are.
 
 ## Don't
 

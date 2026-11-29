@@ -36,4 +36,25 @@ claude plugin marketplace add RazorII/claude-plugins
 claude plugin install docpdf@razorii
 ```
 
+## Permissions
+
+Claude Code asks before each new command it runs. So that a conversion doesn't stop on a permission request, allow the three commands the skill runs on its own, in both forms it uses, in your Claude Code permission settings (`permissions.allow` in `~/.claude/settings.json`). The second form is how Claude runs docpdf while `~/.local/bin` isn't on your shell's PATH, as it often isn't right after the first install:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(docpdf --version:*)",
+      "Bash(docpdf --engines:*)",
+      "Bash(docpdf --json:*)",
+      "Bash(~/.local/bin/docpdf --version:*)",
+      "Bash(~/.local/bin/docpdf --engines:*)",
+      "Bash(~/.local/bin/docpdf --json:*)"
+    ]
+  }
+}
+```
+
+`docpdf --version` and `docpdf --engines` only report what's installed. `docpdf --json` writes a PDF next to each document (or into the folder given with `-o`), and never replaces an existing PDF unless `--overwrite` is given. Everything else stays on ask: Claude Code shows its permission prompt before Claude installs docpdf or LibreOffice.
+
 Source, issues and the full documentation: [github.com/RazorII/docpdf](https://github.com/RazorII/docpdf). MIT licensed.
