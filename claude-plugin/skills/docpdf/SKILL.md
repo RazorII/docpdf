@@ -18,7 +18,7 @@ uv and pipx put the command in `~/.local/bin`, which often isn't on the shell's 
 
 Whichever works, use that exact command for everything below. If it reports a version older than 0.1.8, install this release over it with the matching command below (a plain `uv tool upgrade` doesn't move an install to a new release).
 
-Only if none of them works, install this release. Each command downloads this release's wheel from its GitHub release into `~/.local/bin`, checks it against its pinned SHA-256, installs that file and deletes it. A download that doesn't match is deleted before anything is installed, so never skip or edit the check. Prefer uv, then pipx, then pip:
+Only if none of them works, install this release. Each command downloads this release's wheel from its GitHub release into `~/.local/bin`, checks it against its pinned SHA-256, installs that file and deletes it. A download that doesn't match is deleted before anything is installed, so never skip or edit the check. Prefer uv, then pipx, then pip, and run exactly one of these. On macOS and Linux:
 
 ```
 mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && uv tool install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
@@ -32,7 +32,21 @@ mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.wh
 mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && python3 -m pip install --user ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
 ```
 
-If the shell has no `shasum` (some Windows setups), use `sha256sum -c -` in its place: it reads the same line. The wheel needs no git, so a Mac without Apple's developer tools installs it too. In a sandbox whose Python refuses pip with "externally-managed-environment" (claude.ai's does), use uv.
+On Windows (Claude Code's shell there is Git Bash, which has no `shasum`, so the check uses Windows' own `certutil`):
+
+```
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.8-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && uv tool install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+```
+
+```
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.8-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && pipx install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+```
+
+```
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.8-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595" ] && python -m pip install --user ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
+```
+
+The wheel needs no git, so a Mac without Apple's developer tools installs it too. In a sandbox whose Python refuses pip with "externally-managed-environment" (claude.ai's does), use uv.
 
 Then run `docpdf --engines`. Exit code 3 means LibreOffice isn't installed, and nothing can be converted until it is. Tell the user that plainly, then ask before installing it, since it's a large download:
 

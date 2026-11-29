@@ -5,8 +5,9 @@ when it's older than the version the skill names. So they move together on every
 ``version``, the skill's "docpdf X or newer" and "older than X", and the wheel its install lines name all equal
 ``docpdf.__version__``. Every install in the skill and the plugin README is the wheel attached to this version's
 GitHub release, never a source archive or a git URL, and every line that installs docpdf with uv, pipx or pip
-downloads the wheel, checks it with ``shasum -a 256 -c -``, and only then installs it (a bad download is deleted
-and the command fails). The skill and the plugin README pin the wheel by one SHA-256; the root README, which the
+downloads the wheel, checks it, and only then installs it (a bad download is deleted and the command fails): with
+``shasum -a 256 -c -`` on macOS and Linux, and with Windows' own ``certutil`` on Windows, whose Git Bash has no
+shasum. The skill and the plugin README pin the wheel by one SHA-256; the root README, which the
 wheel's metadata embeds, carries no hash. Whether the pin is the wheel this commit builds is scripts/release.sh's
 gate (tools/pin_wheel.py --check), not a unit test's. pyproject.toml pins the build backend exactly (so one
 commit builds one wheel, byte for byte) and caps every runtime dependency below a major it hasn't been tested on.
@@ -56,13 +57,18 @@ WHEEL_URL = re.compile(r"https://github\.com/RazorII/docpdf/releases/download/v(
                        r"docpdf-(\d+\.\d+\.\d+)-py3-none-any\.whl")
 WHEEL_SHA = re.compile(r'echo "([0-9a-f]{64})  \$HOME/\.local/bin/(docpdf-\d+\.\d+\.\d+-py3-none-any\.whl)" '
                        r'\| shasum -a 256 -c -')
+# Windows: Git Bash has no shasum (gdocout's install-smoke, 2026-11-29), so the check there is Windows' own certutil.
+WIN_SHA = re.compile(r'\[ "\$\(certutil -hashfile ~/\.local/bin/(docpdf-\d+\.\d+\.\d+-py3-none-any\.whl) SHA256 \| '
+                     r"sed -n 2p \| tr -d ' \\r'\)\" = \"([0-9a-f]{64})\" \]")
 HEX64 = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 # A source archive (GitHub's /archive/ URLs, served from codeload) or a git install: neither is the checked wheel.
 NOT_THE_WHEEL = re.compile(r"github\.com/[^/\s]+/[^/\s]+/archive/|codeload\.github\.com|git\+https?://|"
                            r"github\.com/RazorII/docpdf(?:\.git)?@")
 INSTALLS = re.compile(r"\b(?:uv tool install|pipx install|pip install)\b")
-# The three ways the skill installs the wheel, in the order it prefers them.
+# The three ways the skill installs the wheel, in the order it prefers them: on macOS and Linux, then on Windows
+# (where Python's command is python, not python3).
 INSTALLERS = ("uv tool install --force", "pipx install --force", "python3 -m pip install --user")
+WIN_INSTALLERS = ("uv tool install --force", "pipx install --force", "python -m pip install --user")
 
 
 # --- one version everywhere
@@ -112,7 +118,8 @@ def test_every_install_line_is_this_releases_wheel(doc: Path):
     runs = [line for line in text.splitlines() if INSTALLS.search(line) and "docpdf" in line]
     assert runs, f"{doc.name} has no install line"
     for line in runs:
-        assert _wheel_url() in line and "shasum -a 256 -c -" in line, f"{doc.name}: an unchecked install: {line}"
+        assert _wheel_url() in line and ("shasum -a 256 -c -" in line or WIN_SHA.search(line)), \
+            f"{doc.name}: an unchecked install: {line}"
 
 
 def test_the_skill_and_the_plugin_readme_pin_the_wheel_by_one_sha256_and_the_readme_by_none():
@@ -122,17 +129,21 @@ def test_the_skill_and_the_plugin_readme_pin_the_wheel_by_one_sha256_and_the_rea
     assert {name for _sha, name in WHEEL_SHA.findall(skill)} == {_wheel()}
     assert {sha for sha, _name in WHEEL_SHA.findall(skill)} == pins
     assert {sha for sha, _name in WHEEL_SHA.findall(plugin)} == pins
+    assert {name for name, _sha in WIN_SHA.findall(skill)} == {_wheel()}
+    assert {sha for _name, sha in WIN_SHA.findall(skill)} == pins
     # The wheel's metadata embeds the root README, so it can never hold the wheel's own hash.
     assert not HEX64.search(readme), "the root README carries a SHA-256"
 
 
-def _check_install_line(line: str) -> str:
-    """curl, then shasum, then the installer, then rm; a failure deletes the download and fails. Returns the
-    installer."""
-    (installer,) = [i for i in INSTALLERS if f"{i} {_local()}" in line] or [None]
+def _check_install_line(line: str, windows: bool = False) -> str:
+    """curl, then the check (shasum, or certutil on Windows), then the installer, then rm; a failure deletes the
+    download and fails. Returns the installer."""
+    (installer,) = [i for i in (WIN_INSTALLERS if windows else INSTALLERS) if f"{i} {_local()}" in line] or [None]
     assert installer, f"no known installer of {_local()}: {line}"
     curl = f"curl -fsSL -o {_local()} {_wheel_url()}"
-    check = f'echo "{next(iter(_pins(line)))}  $HOME/.local/bin/{_wheel()}" | shasum -a 256 -c -'
+    sha = next(iter(_pins(line)))
+    check = (f'[ "$(certutil -hashfile {_local()} SHA256 | sed -n 2p | tr -d \' \\r\')" = "{sha}" ] && ' if windows
+             else f'echo "{sha}  $HOME/.local/bin/{_wheel()}" | shasum -a 256 -c - && ')
     assert line.index(curl) < line.index(check) < line.index(f"{installer} {_local()}"), line
     ok, failed = line.split(" || ", 1)
     assert ok.rstrip().endswith(f"&& rm {_local()}"), "a good download is deleted once it's installed"
@@ -144,17 +155,22 @@ def _check_install_line(line: str) -> str:
 def test_the_skill_checks_the_wheel_before_each_installer_installs_it():
     skill = SKILL.read_text(encoding="utf-8")
     blocks = [b for b in re.findall(r"```\n(.*?)```", skill, flags=re.S) if _wheel() in b]
-    assert [len(b.strip().splitlines()) for b in blocks] == [1, 1, 1], blocks
-    assert [_check_install_line(b.strip()) for b in blocks] == list(INSTALLERS), "uv, then pipx, then pip"
+    assert [len(b.strip().splitlines()) for b in blocks] == [1] * 6, blocks
+    assert [_check_install_line(b.strip()) for b in blocks[:3]] == list(INSTALLERS), "uv, then pipx, then pip"
+    assert [_check_install_line(b.strip(), windows=True) for b in blocks[3:]] == list(WIN_INSTALLERS), \
+        "then the same three for Windows, checked with certutil"
+    assert "On Windows" in skill[skill.index(blocks[2]) + len(blocks[2]):skill.index(blocks[3])]
+    assert "sha256sum" not in skill, "an unproven fallback: Windows has its own lines"
     assert _install_lines(skill) == [b.strip() for b in blocks], "every install line is in its own block"
     assert "A download that doesn't match is deleted before anything is installed" in skill
 
 
 def test_the_plugin_readme_shows_the_skills_uv_command():
     skill, plugin = SKILL.read_text(encoding="utf-8"), PLUGIN_README.read_text(encoding="utf-8")
-    (uv,) = [line for line in _install_lines(skill) if f"uv tool install --force {_local()}" in line]
+    (uv,) = [line for line in _install_lines(skill) if f"uv tool install --force {_local()}" in line
+             and "shasum -a 256 -c -" in line]
     lines = [line.strip() for line in _install_lines(plugin)]
-    assert lines == [uv], "the plugin README shows the skill's uv command, word for word"
+    assert lines == [uv], "the plugin README shows the skill's macOS and Linux uv command, word for word"
     _check_install_line(lines[0])
 
 
@@ -486,6 +502,13 @@ def _pinned(sha: str = SHA, name: str = WHEEL) -> str:
             f'echo "{sha}  $HOME/.local/bin/{name}" | shasum -a 256 -c - && uv tool install ~/.local/bin/{name}\n```\n')
 
 
+def _pinned_windows(sha: str = SHA, name: str = WHEEL) -> str:
+    """The same, with the skill's Windows check (certutil)."""
+    return (f"On Windows:\n\n```\ncurl -fsSL -o ~/.local/bin/{name} https://example.com/{name} && "
+            f"[ \"$(certutil -hashfile ~/.local/bin/{name} SHA256 | sed -n 2p | tr -d ' \\r')\" = \"{sha}\" ] && "
+            f"uv tool install ~/.local/bin/{name}\n```\n")
+
+
 class FakeRelease:
     """A temporary repo with release.sh, fake git, gh, pin_wheel.py and suite, and a state file they share."""
 
@@ -618,7 +641,9 @@ def test_a_failed_pin_check_tags_nothing(rel: FakeRelease):
     ("skill", _pinned(SHA, "docpdf-0.1.9-py3-none-any.whl"),
      f"pins {SHA} for docpdf-0.1.9-py3-none-any.whl; the built wheel is {SHA} for {WHEEL}"),
     ("plugin README", "No install command here.\n", "pins nothing; the built wheel"),
-], ids=["skill-other-sha", "plugin-readme-other-sha", "skill-two-shas", "skill-other-wheel", "plugin-readme-no-pin"])
+    ("skill", _pinned() + _pinned_windows(OTHER), f"pins {OTHER} for {WHEEL}, {SHA} for {WHEEL}; the built wheel"),
+], ids=["skill-other-sha", "plugin-readme-other-sha", "skill-two-shas", "skill-other-wheel", "plugin-readme-no-pin",
+        "skill-windows-other-sha"])
 def test_the_uploaded_wheel_is_hashed_again_against_both_pins(rel: FakeRelease, doc: str, text: str, says: str):
     # The stub pin_wheel.py passes whatever the docs say: this is release.sh's own check of the file it uploads.
     (rel.root / rel.DOCS[doc]).write_text(text, encoding="utf-8")
@@ -626,6 +651,13 @@ def test_the_uploaded_wheel_is_hashed_again_against_both_pins(rel: FakeRelease, 
     assert proc.returncode != 0 and f"{rel.DOCS[doc]} {says}" in proc.stderr, proc.stderr
     assert "tools/pin_wheel.py --write" in proc.stderr
     assert not rel.tagged() and not rel.released()
+
+
+@posix
+def test_windows_pins_of_the_built_wheel_pass(rel: FakeRelease):
+    (rel.root / rel.DOCS["skill"]).write_text(_pinned() + _pinned_windows(), encoding="utf-8")
+    proc = rel.run()
+    assert proc.returncode == 0, proc.stderr
 
 
 @posix

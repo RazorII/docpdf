@@ -95,6 +95,9 @@ SLUG = "RazorII/docpdf"
 PINNED = ("claude-plugin/skills/docpdf/SKILL.md", "claude-plugin/README.md")
 # The skill's check line, which the plugin README shows too: echo "<sha256>  $HOME/.local/bin/<wheel>" | shasum ...
 PIN = re.compile(r'echo "([0-9a-f]{64})  \$HOME/\.local/bin/(docpdf-[0-9.]+-py3-none-any\.whl)" \| shasum -a 256 -c -')
+# The skill's Windows check line, with Windows' own certutil: [ "$(certutil -hashfile <wheel> SHA256 | ...)" = "<sha256>" ]
+WIN_PIN = re.compile(r'\[ "\$\(certutil -hashfile ~/\.local/bin/(docpdf-[0-9.]+-py3-none-any\.whl) SHA256 \| '
+                     r"sed -n 2p \| tr -d ' \\r'\)\" = \"([0-9a-f]{64})\" \]")
 
 
 def die(msg):
@@ -120,7 +123,8 @@ def wheel(folder, name):
     for doc in PINNED:
         if not Path(doc).is_file():
             die(f"{doc} is missing: the skill's pin is read from it")
-        pins = set(PIN.findall(Path(doc).read_text(encoding="utf-8")))
+        text = Path(doc).read_text(encoding="utf-8")
+        pins = set(PIN.findall(text)) | {(s, n) for n, s in WIN_PIN.findall(text)}
         if pins != {(sha, name)}:
             found = ", ".join(f"{s} for {n}" for s, n in sorted(pins)) or "nothing"
             die(f"{doc} pins {found}; the built wheel is {sha} for {name}. "

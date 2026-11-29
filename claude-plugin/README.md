@@ -17,7 +17,7 @@ Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PD
   mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.8-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.8/docpdf-0.1.8-py3-none-any.whl && echo "1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595  $HOME/.local/bin/docpdf-0.1.8-py3-none-any.whl" | shasum -a 256 -c - && uv tool install --force ~/.local/bin/docpdf-0.1.8-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.8-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.8-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
   ```
 
-  pipx and pip get the same download and check. docpdf's only dependency is [pypdf](https://pypi.org/project/pypdf/) 7, from PyPI.
+  pipx and pip get the same download and check. On Windows the check runs with Windows' own `certutil`, since Claude Code's shell there has no `shasum`. docpdf's only dependency is [pypdf](https://pypi.org/project/pypdf/) 7, from PyPI.
 - If LibreOffice is missing, Claude offers to install it with your system's package manager (Homebrew, winget or apt), and only does so with your OK.
 - Conversion runs entirely on your machine. docpdf sends nothing anywhere and has no telemetry ([privacy policy](https://github.com/RazorII/docpdf/blob/main/PRIVACY.md)).
 - To check how a PDF looks, Claude may render its pages to images on your machine and look at them.

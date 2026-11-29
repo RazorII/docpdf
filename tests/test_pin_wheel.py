@@ -32,13 +32,25 @@ def _install(version: str, sha: str, installer: str) -> str:
             f'{{ rm -f ~/.local/bin/{w}; echo "docpdf wasn\'t installed"; false; }}\n')
 
 
+def _install_windows(version: str, sha: str, installer: str) -> str:
+    """One of the skill's Windows install lines: the same, checked with Windows' own certutil."""
+    w = f"docpdf-{version}-py3-none-any.whl"
+    return (f"mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/{w} "
+            f"https://github.com/RazorII/docpdf/releases/download/v{version}/{w} && "
+            f"[ \"$(certutil -hashfile ~/.local/bin/{w} SHA256 | sed -n 2p | tr -d ' \\r')\" = \"{sha}\" ] && "
+            f"{installer} ~/.local/bin/{w} && rm ~/.local/bin/{w} || "
+            f'{{ rm -f ~/.local/bin/{w}; echo "docpdf wasn\'t installed"; false; }}\n')
+
+
 INSTALLERS = ("uv tool install --force", "pipx install --force", "python3 -m pip install --user")
+WIN_INSTALLERS = ("uv tool install --force", "pipx install --force", "python -m pip install --user")
 # A fingerprint on a line that doesn't name the wheel: pin_wheel.py must leave it alone.
 OTHER_LINE = f'echo "{OTHER_SHA}  $HOME/.local/bin/something-else.tar.gz" | shasum -a 256 -c -\n'
 
 
 def _doc(version: str, sha: str) -> str:
-    blocks = "\n".join(f"```\n{_install(version, sha, i)}```\n" for i in INSTALLERS)
+    blocks = "\n".join([f"```\n{_install(version, sha, i)}```\n" for i in INSTALLERS]
+                       + [f"```\n{_install_windows(version, sha, i)}```\n" for i in WIN_INSTALLERS])
     return "# Install\n\nThis needs docpdf.\n\n" + blocks + "\nSomething else:\n\n" + OTHER_LINE
 
 
