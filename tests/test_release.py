@@ -180,7 +180,11 @@ def test_the_build_backend_is_pinned_exactly():
     requires = _pyproject()["build-system"]["requires"]
     assert requires, "no build backend"
     for req in requires:
-        assert re.fullmatch(r"[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*", req), f"not an exact pin: {req}"
+        # An environment marker may pick the pin (hatchling 1.28+ needs Python 3.10), but each one is exact.
+        assert re.fullmatch(r"[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*(\s*;\s*python_version\s*[<>=]+\s*'[0-9.]+')?",
+                            req), f"not an exact pin: {req}"
+    current = [r for r in requires if "python_version" not in r or ">=" in r]
+    assert current, "no exact pin for the Python the release wheel is built on"
 
 
 def test_every_runtime_dependency_has_an_upper_bound():

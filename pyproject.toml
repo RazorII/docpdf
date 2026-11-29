@@ -1,6 +1,7 @@
 [build-system]
 # Exact pin: a given commit then builds the same wheel byte for byte, and the skill checks that wheel's SHA-256.
-requires = ["hatchling==1.33.0"]
+# hatchling 1.28+ needs Python 3.10, so a 3.9 source build gets 1.27.0. The release wheel is built on 3.10+.
+requires = ["hatchling==1.33.0; python_version >= '3.10'", "hatchling==1.27.0; python_version < '3.10'"]
 build-backend = "hatchling.build"
 
 [project]
