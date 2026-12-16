@@ -1,13 +1,16 @@
 """The workflows: install-smoke.yml installs a release the way the skill does, and safely; test.yml tries the
-skill's install lines on every system.
+skill's install lines on every system; provenance.yml rebuilds a published release's wheel and attests it.
 
 * install-smoke is started by hand only, with a read-only token, no stored secrets and a checkout that keeps no
   credentials.
-* Every action in both workflows is pinned to a 40-hex commit SHA, with its tag in a comment.
+* Every action in every workflow is pinned to a 40-hex commit SHA, with its tag in a comment.
 * No run script in install-smoke holds a ``${{ ... }}`` expression: the tag reaches the shell only through an
   environment variable.
 * install-smoke runs the skill's own lines as written on all three systems; test.yml runs them against an
   earlier published wheel (``--as``), with a read-only token, and ci-ok waits for that job too.
+* provenance runs only when a release is published. Its rebuild job, with a read-only token, builds the wheel the
+  way scripts/release.sh does and fails unless it is the released wheel byte for byte; only then does the attest
+  job, the one job that may sign (id-token) and store an attestation, run GitHub's attest action and nothing else.
 """
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 SMOKE = WORKFLOWS / "install-smoke.yml"
 TEST = WORKFLOWS / "test.yml"
+PROVENANCE = WORKFLOWS / "provenance.yml"
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)(.*)$", re.M)
 
 
@@ -51,7 +55,7 @@ def test_started_by_hand_read_only_and_no_secrets():
     assert "persist-credentials: false" in text
 
 
-@pytest.mark.parametrize("workflow", [SMOKE, TEST], ids=["install-smoke", "test"])
+@pytest.mark.parametrize("workflow", [SMOKE, TEST, PROVENANCE], ids=["install-smoke", "test", "provenance"])
 def test_every_action_is_pinned_to_a_commit_with_its_tag(workflow: Path):
     uses = USES.findall(workflow.read_text(encoding="utf-8"))
     assert uses
@@ -60,8 +64,9 @@ def test_every_action_is_pinned_to_a_commit_with_its_tag(workflow: Path):
         assert re.fullmatch(r"\s+#\s*v\d+(\.\d+){0,2}\s*", rest), (ref, rest)
 
 
-def test_no_run_script_holds_an_expression():
-    scripts = run_scripts(SMOKE.read_text(encoding="utf-8"))
+@pytest.mark.parametrize("workflow", [SMOKE, PROVENANCE], ids=["install-smoke", "provenance"])
+def test_no_run_script_holds_an_expression(workflow: Path):
+    scripts = run_scripts(workflow.read_text(encoding="utf-8"))
     assert len(scripts) >= 2
     for s in scripts:
         assert "${{" not in s, s
@@ -85,6 +90,38 @@ def test_the_install_lines_job_runs_everywhere_with_a_read_only_token():
     assert re.search(r"^    permissions:\n      contents: read\n", body, re.M)
     assert "persist-credentials: false" in body
     assert re.search(r"--as \d+\.\d+\.\d+ [0-9a-f]{64}\b", body), "--as names a published version and its SHA-256"
+
+
+def _job(text: str, name: str) -> str:
+    job = re.search(rf"^  {name}:\n(.*?)(?=^  \S|\Z)", text, re.M | re.S)
+    assert job, f"no {name} job"
+    return job.group(1)
+
+
+def test_provenance_runs_on_a_published_release_with_least_privilege():
+    text = PROVENANCE.read_text(encoding="utf-8")
+    assert re.search(r"^on:\n  release:\n    types: \[published\]\n\n", text, re.M), "only a published release"
+    assert "pull_request_target" not in text and "secrets." not in text
+    assert re.search(r"^permissions:\n  contents: read\n\n", text, re.M)
+    assert re.findall(r"^  (\w[\w-]*):\n", text.split("\njobs:\n", 1)[1], re.M) == ["rebuild", "attest"]
+    rebuild, attest = _job(text, "rebuild"), _job(text, "attest")
+    assert re.search(r"^    permissions:\n      contents: read\n    \S", rebuild, re.M)
+    assert re.search(r"^    permissions:\n      contents: read\n      id-token: write\n      attestations: write\n"
+                     r"    \S", attest, re.M)
+    assert "persist-credentials: false" in rebuild and "enable-cache: false" in rebuild
+
+
+def test_provenance_attests_only_the_wheel_release_sh_builds():
+    text = PROVENANCE.read_text(encoding="utf-8")
+    rebuild, attest = _job(text, "rebuild"), _job(text, "attest")
+    release = (ROOT / "scripts" / "release.sh").read_text(encoding="utf-8")
+    assert "tools/pin_wheel.py --check --out " in release, "release.sh builds the wheel with pin_wheel.py"
+    assert 'python3 tools/pin_wheel.py --check --out "$RUNNER_TEMP/rebuilt"' in rebuild, "the same build"
+    assert 'releases/download/$TAG/$wheel"' in rebuild
+    assert '[ "$rebuilt" = "$released" ] ||' in rebuild, "a mismatch fails the job"
+    assert "needs: rebuild" in attest and "run:" not in attest, "the attest job only attests"
+    assert [ref.split("@")[0] for ref, _ in USES.findall(attest)] == ["actions/attest-build-provenance"]
+    assert "subject-digest: sha256:${{ needs.rebuild.outputs.sha256 }}" in attest
 
 
 def test_run_scripts_sees_blocks():

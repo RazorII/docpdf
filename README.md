@@ -53,7 +53,7 @@ or with pipx:
 pipx install https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl
 ```
 
-The wheel is attached to the [v0.1.9 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.9), which can't change once it's published. Its SHA-256 is on the release page and in the [plugin's skill](claude-plugin/skills/docpdf/SKILL.md), which checks every download against it before installing. Installing the wheel needs no git.
+The wheel is attached to the [v0.1.9 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.9), which can't change once it's published. Its SHA-256 is on the release page and in the [plugin's skill](claude-plugin/skills/docpdf/SKILL.md), which checks every download against it before installing. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.1.9-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
 
 LibreOffice:
 

@@ -148,6 +148,9 @@ def test_the_root_readme_installs_this_releases_wheel_by_its_address():
     assert set(WHEEL_URL.findall(readme)) == {(__version__, __version__)}, WHEEL_URL.findall(readme)
     assert f"[v{__version__} release](https://github.com/{SLUG}/releases/tag/v{__version__})" in readme
     assert "SHA-256 is on the release page and in the" in readme and "with `--force`" in readme
+    # The build attestation (.github/workflows/provenance.yml) is checked on this release's wheel.
+    assert f"`gh attestation verify {_wheel()} --repo {SLUG}`" in readme
+    assert set(re.findall(r"docpdf-(\d+\.\d+\.\d+)-py3-none-any\.whl", readme)) == {__version__}
     assert "upgrade docpdf" not in readme, "an upgrade doesn't move an install to a new release's wheel"
 
 
