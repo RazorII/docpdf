@@ -8,9 +8,11 @@ skill's install lines on every system; provenance.yml rebuilds a published relea
   environment variable.
 * install-smoke runs the skill's own lines as written on all three systems; test.yml runs them against an
   earlier published wheel (``--as``), with a read-only token, and ci-ok waits for that job too.
-* provenance runs only when a release is published. Its rebuild job, with a read-only token, builds the wheel the
-  way scripts/release.sh does and fails unless it is the released wheel byte for byte; only then does the attest
-  job, the one job that may sign (id-token) and store an attestation, run GitHub's attest action and nothing else.
+* provenance runs only when a release is published. Its rebuild job, on macOS like the release build (whose zlib
+  compresses the wheel) and with a read-only token, builds the wheel the way scripts/release.sh does with Python
+  3.12, logs that Python and its zlib, and fails unless it is the released wheel byte for byte; only then does the
+  attest job, the one job that may sign (id-token) and store an attestation, run GitHub's attest action and
+  nothing else.
 """
 from __future__ import annotations
 
@@ -105,6 +107,10 @@ def test_provenance_runs_on_a_published_release_with_least_privilege():
     assert re.search(r"^permissions:\n  contents: read\n\n", text, re.M)
     assert re.findall(r"^  (\w[\w-]*):\n", text.split("\njobs:\n", 1)[1], re.M) == ["rebuild", "attest"]
     rebuild, attest = _job(text, "rebuild"), _job(text, "attest")
+    assert re.search(r"^    runs-on: macos-15\n", rebuild, re.M), "the release wheel is built on macOS, with its zlib"
+    assert re.search(r"^    runs-on: ubuntu-24.04\n", attest, re.M)
+    assert re.search(r"^      UV_PYTHON: \"3\.12\"\n", rebuild, re.M), \
+        "uv builds with 3.12, never the image's Python 3.9, which would get another hatchling"
     assert re.search(r"^    permissions:\n      contents: read\n    \S", rebuild, re.M)
     assert re.search(r"^    permissions:\n      contents: read\n      id-token: write\n      attestations: write\n"
                      r"    \S", attest, re.M)
@@ -119,6 +125,8 @@ def test_provenance_attests_only_the_wheel_release_sh_builds():
     assert 'python3 tools/pin_wheel.py --check --out "$RUNNER_TEMP/rebuilt"' in rebuild, "the same build"
     assert 'releases/download/$TAG/$wheel"' in rebuild
     assert '[ "$rebuilt" = "$released" ] ||' in rebuild, "a mismatch fails the job"
+    assert rebuild.index("zlib.ZLIB_RUNTIME_VERSION") < rebuild.index('[ "$rebuilt" = "$released" ]'), \
+        "the log shows the Python and zlib before the digests are compared"
     assert "needs: rebuild" in attest and "run:" not in attest, "the attest job only attests"
     assert [ref.split("@")[0] for ref, _ in USES.findall(attest)] == ["actions/attest-build-provenance"]
     assert "subject-digest: sha256:${{ needs.rebuild.outputs.sha256 }}" in attest

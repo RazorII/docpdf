@@ -10,6 +10,14 @@ name: provenance
 # release, and fails unless the two have the same SHA-256. Only then does the attest job sign a SLSA
 # build provenance attestation for that digest with actions/attest-build-provenance.
 #
+# The rebuild runs on macOS because the release wheel is built on macOS. A wheel is a zip archive,
+# compressed by the zlib that the building Python links, and on macOS that is Apple's libz; another
+# zlib, such as a Linux distribution's, can compress the same files to different bytes, and then the
+# digests could never match. uv builds with Python 3.12 (UV_PYTHON), never the image's own
+# /usr/bin/python3 3.9, which would get hatchling 1.27.0 and build a different wheel. The job logs
+# that Python and its zlib version before it compares, so a mismatch can be traced. The attest job
+# needs only the digest, so it runs on Linux.
+#
 # Safety: the rebuild job has a read-only token, its checkout keeps no credentials, and its uv setup
 # neither restores nor saves a cache. Only the attest job may request a signing token
 # (id-token: write) and store the attestation (attestations: write), and it runs that one
@@ -26,7 +34,7 @@ permissions:
 
 jobs:
   rebuild:
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     timeout-minutes: 15
     permissions:
       contents: read
@@ -39,6 +47,7 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name }}
       PYTHONDONTWRITEBYTECODE: "1"
+      UV_PYTHON: "3.12"
     steps:
       - name: Check the tag
         run: |
@@ -51,6 +60,13 @@ jobs:
         with:
           version: "0.13.5"
           enable-cache: false
+      - name: The Python and zlib that uv builds the wheel with
+        run: |
+          # uv run finds the interpreter as uv build does, by UV_PYTHON, and fetches it if it isn't installed.
+          uv run --no-project python -c '
+          import sys, zlib
+          print(sys.executable, sys.version)
+          print("zlib", zlib.ZLIB_RUNTIME_VERSION, "at run time,", zlib.ZLIB_VERSION, "at build time")'
       - name: Rebuild the wheel from the tag, as scripts/release.sh does
         run: python3 tools/pin_wheel.py --check --out "$RUNNER_TEMP/rebuilt"
       - name: Download the wheel attached to the release
@@ -65,8 +81,8 @@ jobs:
           wheel="docpdf-${TAG#v}-py3-none-any.whl"
           built="$(ls -A "$RUNNER_TEMP/rebuilt")"
           [ "$built" = "$wheel" ] || { echo "::error::the rebuild left ${built:-nothing}, not just $wheel"; exit 1; }
-          rebuilt="$(sha256sum "$RUNNER_TEMP/rebuilt/$wheel" | cut -d ' ' -f 1)"
-          released="$(sha256sum "$RUNNER_TEMP/released/$wheel" | cut -d ' ' -f 1)"
+          rebuilt="$(shasum -a 256 "$RUNNER_TEMP/rebuilt/$wheel" | cut -d ' ' -f 1)"
+          released="$(shasum -a 256 "$RUNNER_TEMP/released/$wheel" | cut -d ' ' -f 1)"
           echo "rebuilt from $TAG: sha256:$rebuilt"
           echo "attached to the $TAG release: sha256:$released"
           [ "$rebuilt" = "$released" ] || { echo "::error::the wheel rebuilt from $TAG isn't the one attached to the release"; exit 1; }
