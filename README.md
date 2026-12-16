@@ -1,6 +1,6 @@
 # <img src="https://raw.githubusercontent.com/RazorII/docpdf/main/claude-plugin/.claude-plugin/icon.png" alt="docpdf icon" width="40" height="40" align="top"> docpdf
 
-[![test](https://github.com/RazorII/docpdf/actions/workflows/test.yml/badge.svg)](https://github.com/RazorII/docpdf/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/RazorII/docpdf?sort=semver)](https://github.com/RazorII/docpdf/releases/latest) [![license](https://img.shields.io/github/license/RazorII/docpdf)](LICENSE) [![test](https://github.com/RazorII/docpdf/actions/workflows/test.yml/badge.svg)](https://github.com/RazorII/docpdf/actions/workflows/test.yml) ![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-black) [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-0A7CFF)](https://github.com/agentskills/agentskills)
 
 Convert Word documents to PDF from the command line, then check that the PDF actually matches the document.
 
