@@ -52,6 +52,7 @@ class Result:
     fonts_not_in_pdf: List[str] = field(default_factory=list)
     fonts_checked: bool = False
     missing_text: List[str] = field(default_factory=list)
+    unsure_text: List[str] = field(default_factory=list)  # headers and footers that may be missing, or may not belong
     text_checked: bool = False
     images_expected: Optional[int] = None
     images_in_pdf: Optional[int] = None
@@ -242,6 +243,15 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
                     + ". A text box, header or footer may have been dropped."
                 )
                 result.problems.append("text is missing")
+            result.unsure_text = _unsure(missing_text(content.unsure_paragraphs, in_pdf.text), result.missing_text)
+            if result.unsure_text:
+                more = len(result.unsure_text) - 1
+                result.notes.append(
+                    "docpdf can't tell whether a header or footer should be in the PDF, and it isn't there: "
+                    f'"{result.unsure_text[0]}"'
+                    + (f" and {more} more passage{'s' if more != 1 else ''}" if more > 0 else "")
+                    + ". Look at the pages if it matters."
+                )
     if in_pdf is not None and content.images_checked:
         result.images_expected = content.images
         result.images_in_pdf = in_pdf.images
@@ -251,6 +261,14 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
                 f"but the PDF has {in_pdf.images}. A picture may be missing."
             )
             result.problems.append("a picture is missing")
+        elif in_pdf.images < content.images + content.unsure_images:
+            count, apart = content.images + content.unsure_images, content.unsure_images
+            result.notes.append(
+                f"The document has {count} picture{'s' if count != 1 else ''} but the PDF has {in_pdf.images}. "
+                + ("It is" if count == 1 else "One is" if apart == 1 else f"{apart} are")
+                + " in a header or footer that may not belong in the PDF, so docpdf can't tell whether a picture is "
+                "missing. Look at the pages if it matters."
+            )
     if content.changes is not None:
         _report_changes(result, content.changes)
 
@@ -264,6 +282,10 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
             else f"docpdf can't look inside {suffix} files"
         )
     result.visual_check = {"suggested": bool(reasons), "reasons": reasons}
+
+
+def _unsure(missing: List[str], reported: List[str]) -> List[str]:
+    return [text for text in dict.fromkeys(missing) if text not in reported]
 
 
 def _report_changes(result: Result, changes: Changes) -> None:

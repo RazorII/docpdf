@@ -4,7 +4,9 @@ Four things the page-count and font checks can't see:
 
 * Text. Every paragraph of visible text should be findable in the PDF's text.
   A converter that drops a text box, a header or a footer passes the other
-  checks and loses words.
+  checks and loses words. Headers and footers the document stores but doesn't
+  print, like the one for other pages in a one-page letter, aren't expected.
+  Where docpdf can't tell, it says so instead of staying silent.
 * Images. The PDF should hold at least as many pictures as the document
   places. A missing logo or signature image doesn't change the page count.
 * Tracked changes. The PDF may show both the deleted and the new words
@@ -72,6 +74,8 @@ class ContentInfo:
     features: List[str] = field(default_factory=list)  # layout features found
     text_checked: bool = False
     images_checked: bool = False
+    unsure_paragraphs: List[List[str]] = field(default_factory=list)  # in headers and footers that may not print
+    unsure_images: int = 0  # pictures in headers and footers that may not print
     notes: List[str] = field(default_factory=list)  # what couldn't be checked, and why
     changes: Optional[Changes] = None  # tracked changes, or None when docpdf can't look
 
@@ -85,7 +89,7 @@ class PdfContent:
 
 
 def read_content(path: Path, pdf: Optional[PdfContent] = None) -> ContentInfo:
-    """What the document contains, and what became of its tracked changes in the PDF."""
+    """What the document contains. Which headers and footers to expect depends on how many pages the PDF has."""
     suffix = path.suffix.lower()
     try:
         if suffix in (".docx", ".docm", ".dotx", ".dotm"):
@@ -111,7 +115,7 @@ NO_MAIN_PART = (
 def _read_docx(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
     info = ContentInfo(text_checked=True, images_checked=True)
     features = set()
-    pictures = set()
+    pictures: Dict[Optional[bool], set] = {True: set(), None: set()}  # surely in the PDF, and perhaps
     seen = set()
     printed = Printed()
     with zipfile.ZipFile(path) as z:
@@ -131,12 +135,18 @@ def _read_docx(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
             _docx_words(root, part, printed, repeated=kinds[part] in _MARGINS)
         printed.repeated += [normalise(" ".join(root.itertext())) for root in _painted(z)]
         _find_printed_anyway(printed, pdf, info.changes)
+        sure, unsure = _printed_margins(main, settings, _rels(z, main_part), pdf.pages if pdf else 1)
         for part, root in roots.items():
             rels = _rels(z, part)
             margin = kinds[part] in _MARGINS
+            expected = not margin or main is None or part in sure
             found = _paragraphs(root)
             paragraphs = [segments for _, segments in found if segments]
-            for segments in paragraphs:
+            in_pdf: Optional[bool] = expected
+            if not expected and part in unsure:
+                in_pdf = shows(paragraphs, pdf.text, printed.body()) if pdf else None
+                info.unsure_paragraphs += paragraphs
+            for segments in paragraphs if expected else []:
                 if tuple(segments) not in seen:
                     seen.add(tuple(segments))
                     info.paragraphs.append(segments)
@@ -150,8 +160,8 @@ def _read_docx(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
                     features.add("images")
                     svg = tag == f"{A}blip" and el.find(f".//{ASVG}svgBlip") is not None
                     # SVG, EMF and WMF pictures become vector drawing, not image objects.
-                    if not svg and posixpath.splitext(target)[1].lower() in RASTER:
-                        pictures.add(target)
+                    if in_pdf is not False and not svg and posixpath.splitext(target)[1].lower() in RASTER:
+                        pictures[in_pdf].add(target)
                 elif tag == f"{W}txbxContent":
                     features.add("text boxes")
                 elif tag == f"{WPS}wsp" and el.find(f".//{W}txbxContent") is None:
@@ -170,11 +180,14 @@ def _read_docx(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
                     features.add("tables")
             if info.changes is not None and changes[part]:
                 seen_in_pdf: Optional[bool] = True
-                if margin:
+                if margin and (expected or part in unsure):
                     changed = [segments for p, segments in found if _is_changed(p)]
-                    seen_in_pdf = _changes_show(changed, paragraphs, pdf, printed.body(), expected=True)
+                    seen_in_pdf = _changes_show(changed, paragraphs, pdf, printed.body(), expected)
+                elif margin:
+                    seen_in_pdf = False
                 info.changes.add(changes[part], seen_in_pdf)
-    info.images = len(pictures)
+    info.images = len(pictures[True])
+    info.unsure_images = len(pictures[None] - pictures[True])
     info.features = sorted(features)
     return info
 
@@ -346,6 +359,76 @@ def _drop_notes(roots: List[ET.Element], unreferenced: set) -> None:
                 words = " ".join(el.text or "" for el in note.iter(f"{W}t"))
                 note[:] = []
                 ET.SubElement(note, GONE).text = words
+
+
+def _printed_margins(main, settings, rels: Dict[str, str], pages: int) -> Tuple[set, set]:
+    """The header and footer parts that LibreOffice surely prints, and those it may print.
+
+    A document can store three of each per section: for the first page, for even pages and for the rest. Which of
+    them print depends on switches, on the page count and on where each section starts, and a PDF doesn't say where
+    that is. The ones in neither set surely don't print: no page is left that would use them.
+    """
+    sure: set = set()
+    unsure: set = set()
+    if main is None:
+        return sure, unsure
+    replaced = {id(s) for old in main.iter(f"{W}sectPrChange") for s in old.iter(f"{W}sectPr")}
+    sections = [s for s in main.iter(f"{W}sectPr") if id(s) not in replaced]
+    odd_even = settings is not None and _on(settings.find(f"{W}evenAndOddHeaders"))
+    for kind in _MARGINS:
+        used: Dict[str, str] = {}
+        stored = []  # per section, with what it takes over from the one before
+        for section in sections:
+            for ref in section.findall(f"{W}{kind}Reference"):
+                target = rels.get(ref.get(f"{R}id") or "")
+                if target:
+                    used = {**used, ref.get(f"{W}type", "default"): target}
+            stored.append(used)
+        prints, may_print = _printed_of_one_kind(sections, stored, odd_even, pages)
+        sure |= prints
+        unsure |= may_print
+    return sure - {None}, unsure - sure - {None}
+
+
+def _printed_of_one_kind(sections, stored: List[Dict[str, str]], odd_even: bool, pages: int) -> Tuple[set, set]:
+    sure = set()
+    unsure = set()
+    kinds = [s.find(f"{W}type") for s in sections]
+    # A section that goes on in the same page or column takes its header from the page after that, if there is one.
+    starts = [
+        i == 0 or kind is None or kind.get(f"{W}val") not in ("continuous", "nextColumn")
+        for i, kind in enumerate(kinds)
+    ]
+    renumbered = []
+    first_differs = [_on(s.find(f"{W}titlePg")) for s in sections]
+    # More pages than sections that start one: some section goes on to a page that isn't its first.
+    goes_on = pages > sum(starts)
+    for i, (section, used) in enumerate(zip(sections, stored)):
+        numbering = section.find(f"{W}pgNumType")
+        start = numbering.get(f"{W}start") if numbering is not None else None
+        renumbered.append(start not in (None, "1") if i == 0 else start is not None)
+        if not starts[i]:
+            if goes_on:
+                unsure |= {used.get("default"), used.get("first") if first_differs[i] else None}
+                unsure.add(used.get("even") if odd_even else None)
+            continue
+        if first_differs[i]:
+            sure.add(used.get("first"))
+        elif not odd_even or (i == 0 and not renumbered[0]):
+            sure.add(used.get("default"))
+        if goes_on or not first_differs[i]:
+            unsure.add(used.get("default"))
+            if odd_even and (goes_on or i or renumbered[0]):
+                unsure.add(used.get("even"))
+    default = {used.get("default") for used in stored}
+    if not odd_even and goes_on and len(default) == 1:
+        sure |= default
+    if odd_even and pages >= 3 and len(sections) == 1 and not any(renumbered):
+        sure |= default  # page 3 is odd and isn't the first
+    even = {used.get("even") for used in stored}
+    if odd_even and pages >= 2 and len(even) == 1 and not any(renumbered) and not any(first_differs[1:]):
+        sure |= even
+    return sure, unsure
 
 
 def _relationships(z: zipfile.ZipFile, part: str) -> List[Tuple[ET.Element, str]]:

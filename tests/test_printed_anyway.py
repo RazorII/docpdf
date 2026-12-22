@@ -13,7 +13,7 @@ import pytest
 
 from docpdf.content import PdfContent, normalise, read_content
 from docpdf.engines import LibreOffice
-from wordxml import (HIDE, PAGE_BREAK, as_odt, as_pdfs, change_parts, checked, deleted, docx, field, inserted,
+from wordxml import (HIDE, PAGE_BREAK, as_odt, as_pdfs, change_parts, checked, deleted, docx, ends, field, inserted,
                      mark, moved, note_ref, para, ref, row, run, section, table, text, text_box)
 
 OLD, NEW = "1,200 dollars", "950 dollars"
@@ -151,6 +151,10 @@ ELSEWHERE = {
         footers={"rIdTop": OLD_TITLE}),
     "in the old title in a heading row": dict(
         body=TITLE + table(row(run(OLD_TITLE), props="<w:tblHeader/>"), *(row(run(f"Row {n}.")) for n in range(90)))),
+    "in a header docpdf isn't sure about": dict(
+        body=text("One.") + PAGE_BREAK + text("Two.") + ends(section(ref("rIdTop") + ref("rIdFirst", "first"), first_differs=True))
+        + text("Three.") + GONE_CLAUSE, sections=section(ref("rIdOther")),
+        headers={"rIdTop": CLAUSE, "rIdFirst": "Firstpage banner", "rIdOther": "Second default"}),
     "in a field's result": dict(body=text("Kept line.") + para(FIELD) + GONE_CLAUSE),
     "one letter": dict(body=para(run("The kettle lic"), deleted("e"), inserted("en"), run("ce stays by the licence office."))),
     "a comma": dict(body=para(run("Two"), deleted(","), run(" three, four."))),
