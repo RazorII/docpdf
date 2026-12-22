@@ -1,7 +1,6 @@
 [build-system]
 # Exact pin: a given commit then builds the same wheel byte for byte, and the skill checks that wheel's SHA-256.
-# hatchling 1.28+ needs Python 3.10, so a 3.9 source build gets 1.27.0. The release wheel is built on 3.10+.
-requires = ["hatchling==1.33.0; python_version >= '3.10'", "hatchling==1.27.0; python_version < '3.10'"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -9,7 +8,7 @@ name = "docpdf"
 dynamic = ["version"]
 description = "Convert Word documents to PDF from the command line, then check the PDF matches the document."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "RazorII" }]
@@ -23,8 +22,9 @@ classifiers = [
   "Topic :: Office/Business :: Office Suites",
 ]
 # One major, the one this release was tested on: a new pypdf major reaches fresh installs only after a release has
-# tested it.
-dependencies = ["pypdf>=7,<8"]
+# tested it. From 7.3.1, because 7.2.0 and 7.3.0 can misread text set in some embedded maths fonts. pypdf 7 needs
+# Python 3.10, and so does docpdf; the test workflow runs the suite on both floors.
+dependencies = ["pypdf>=7.3.1,<8"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]

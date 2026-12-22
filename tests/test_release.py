@@ -206,7 +206,7 @@ def test_no_install_in_the_plugin_or_the_code_is_a_source_archive_or_git():
 def _pyproject() -> dict[str, Any]:
     try:
         import tomllib
-    except ImportError:                                     # Python 3.9 and 3.10
+    except ImportError:                                     # Python 3.10
         tomllib = pytest.importorskip("tomli")
     return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
@@ -215,11 +215,14 @@ def test_the_build_backend_is_pinned_exactly():
     requires = _pyproject()["build-system"]["requires"]
     assert requires, "no build backend"
     for req in requires:
-        # An environment marker may pick the pin (hatchling 1.28+ needs Python 3.10), but each one is exact.
-        assert re.fullmatch(r"[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*(\s*;\s*python_version\s*[<>=]+\s*'[0-9.]+')?",
-                            req), f"not an exact pin: {req}"
-    current = [r for r in requires if "python_version" not in r or ">=" in r]
-    assert current, "no exact pin for the Python the release wheel is built on"
+        assert re.fullmatch(r"[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*", req), f"not an exact pin: {req}"
+
+
+def test_every_doc_names_the_python_the_package_needs():
+    floor = _pyproject()["project"]["requires-python"].removeprefix(">=")
+    for doc in (README, PLUGIN_README, SKILL):
+        named = set(re.findall(r"Python (\d+\.\d+) or newer", doc.read_text(encoding="utf-8")))
+        assert named == {floor}, f"{doc.relative_to(ROOT)}: {named}, the package needs {floor}"
 
 
 def test_every_runtime_dependency_has_an_upper_bound():

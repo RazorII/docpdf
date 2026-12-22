@@ -14,8 +14,8 @@ name: provenance
 # compressed by the zlib that the building Python links, and on macOS that is Apple's libz; another
 # zlib, such as a Linux distribution's, can compress the same files to different bytes, and then the
 # digests could never match. uv builds with Python 3.12 (UV_PYTHON), never the image's own
-# /usr/bin/python3 3.9, which would get hatchling 1.27.0 and build a different wheel. The job logs
-# that Python and its zlib version before it compares, so a mismatch can be traced. The attest job
+# /usr/bin/python3 3.9, which is older than docpdf and its build backend allow. The job logs that
+# Python and its zlib version before it compares, so a mismatch can be traced. The attest job
 # needs only the digest, so it runs on Linux.
 #
 # Safety: the rebuild job has a read-only token, its checkout keeps no credentials, and its uv setup

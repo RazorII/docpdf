@@ -41,7 +41,7 @@ The cause is a macOS trap. With `--headless`, LibreOffice switches to a renderer
 
 ## Install
 
-You need Python 3.9 or newer and **LibreOffice, which is required**: docpdf converts with it and can't convert anything without it.
+You need Python 3.10 or newer and **LibreOffice, which is required**: docpdf converts with it and can't convert anything without it.
 
 ```
 uv tool install https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl

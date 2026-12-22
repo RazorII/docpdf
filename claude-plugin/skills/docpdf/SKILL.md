@@ -2,7 +2,7 @@
 name: docpdf
 description: Convert Word documents (.docx, .doc, .rtf, .odt) to PDF from the command line with docpdf, which converts with LibreOffice and then checks the PDF's page count, fonts, text and pictures against the document. Use whenever the user wants a Word file as a PDF (to print, sign, send, attach or upload), asks to convert doc/docx/rtf/odt to PDF, a PDF made from a Word file looks wrong, or you need to render a Word document to check how it looks (especially on macOS).
 license: MIT
-compatibility: Needs LibreOffice, Python 3.9 or newer, and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Only installing docpdf uses the network, to download it from GitHub and pypdf from PyPI.
+compatibility: Needs LibreOffice, Python 3.10 or newer, and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Only installing docpdf uses the network, to download it from GitHub and pypdf from PyPI.
 ---
 
 # docpdf: Word documents to faithful PDFs

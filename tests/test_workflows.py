@@ -110,7 +110,7 @@ def test_provenance_runs_on_a_published_release_with_least_privilege():
     assert re.search(r"^    runs-on: macos-15\n", rebuild, re.M), "the release wheel is built on macOS, with its zlib"
     assert re.search(r"^    runs-on: ubuntu-24.04\n", attest, re.M)
     assert re.search(r"^      UV_PYTHON: \"3\.12\"\n", rebuild, re.M), \
-        "uv builds with 3.12, never the image's Python 3.9, which would get another hatchling"
+        "uv builds with 3.12, never the image's Python 3.9, which docpdf doesn't allow"
     assert re.search(r"^    permissions:\n      contents: read\n    \S", rebuild, re.M)
     assert re.search(r"^    permissions:\n      contents: read\n      id-token: write\n      attestations: write\n"
                      r"    \S", attest, re.M)
@@ -130,6 +130,18 @@ def test_provenance_attests_only_the_wheel_release_sh_builds():
     assert "needs: rebuild" in attest and "run:" not in attest, "the attest job only attests"
     assert [ref.split("@")[0] for ref, _ in USES.findall(attest)] == ["actions/attest-build-provenance"]
     assert "subject-digest: sha256:${{ needs.rebuild.outputs.sha256 }}" in attest
+
+
+def test_the_suite_also_runs_on_the_oldest_python_and_pypdf_allowed():
+    """The floors in pyproject.toml are the ones CI tests, in a row of the matrix that ci-ok waits for."""
+    project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    python = re.search(r'^requires-python = ">=(\d+\.\d+)"$', project, re.M).group(1)
+    pypdf = re.search(r'"pypdf>=([\d.]+),<\d+"', project).group(1)
+    job = _job(TEST.read_text(encoding="utf-8"), "test")
+    assert f'{{ os: ubuntu-24.04, python: "{python}", pypdf: "pypdf=={pypdf}" }}' in job
+    assert "python-version: ${{ matrix.python }}" in job and '"${{ matrix.pypdf }}"' in job
+    for system in ("ubuntu-latest", "macos-latest", "windows-latest"):
+        assert f'{{ os: {system}, python: "3.12", pypdf: "pypdf" }}' in job, "the newest pypdf, on every system"
 
 
 def test_run_scripts_sees_blocks():
