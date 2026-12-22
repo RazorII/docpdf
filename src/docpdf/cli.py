@@ -9,9 +9,10 @@ import shutil
 import sys
 import tempfile
 import time
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from . import __version__
 from .checks import (
@@ -107,7 +108,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.outdir:
         args.outdir.mkdir(parents=True, exist_ok=True)
 
-    results = [convert_one(path, engine, args.outdir, args.overwrite, args.timeout) for path in args.files]
+    written: Dict[Path, Path] = {}
+    results = [
+        convert_one(path, engine, args.outdir, args.overwrite, args.timeout, written)
+        for path in _without_repeats(args.files, args.outdir)
+    ]
 
     if args.json:
         print(json.dumps({"engine": engine.name, "results": [asdict(r) for r in results]}, indent=2))
@@ -122,7 +127,56 @@ def main(argv: Optional[List[str]] = None) -> int:
     return EXIT_OK
 
 
-def convert_one(src: Path, engine: Engine, outdir: Optional[Path], overwrite: bool, timeout: float) -> Result:
+def _target(src: Path, outdir: Optional[Path]) -> Path:
+    return (outdir or src.parent) / (src.stem + ".pdf")
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    """Also true for two spellings of one file, like Report.pdf and report.pdf on most Macs."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:  # one of them doesn't exist
+        return os.path.abspath(a) == os.path.abspath(b)
+
+
+def _without_repeats(files: List[Path], outdir: Optional[Path]) -> List[Path]:
+    """The documents without those given twice. A link to one under another name makes its own PDF, so it stays."""
+    kept: List[Path] = []
+    for path in files:
+        same = [k for k in kept if _same_file(k, path)]
+        if not any(_same_target(k, path, outdir) for k in same):
+            kept.append(path)
+    return kept
+
+
+def _spelling(name: str) -> str:
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def _same_entry(a: Path, b: Path) -> bool:
+    """Whether two paths name one entry in a folder. A link and the file it points to are two."""
+    try:
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    except OSError:
+        return False
+
+
+def _same_target(a: Path, b: Path, outdir: Optional[Path]) -> bool:
+    one, other = _target(a, outdir), _target(b, outdir)
+    # Where the disk ignores upper and lower case, Report.docx and report.docx are one document.
+    spelled_alike = _spelling(one.name) == _spelling(other.name) and _same_entry(a, b)
+    return (one.name == other.name or spelled_alike) and _same_file(one.parent, other.parent)
+
+
+def convert_one(
+    src: Path,
+    engine: Engine,
+    outdir: Optional[Path],
+    overwrite: bool,
+    timeout: float,
+    written: Optional[Dict[Path, Path]] = None,
+) -> Result:
+    """Convert and check one document. written maps each PDF this run already made to its document."""
     started = time.monotonic()
     result = Result(source=str(src), engine=engine.name)
     try:
@@ -130,7 +184,14 @@ def convert_one(src: Path, engine: Engine, outdir: Optional[Path], overwrite: bo
             raise EngineError("file not found.")
         if src.suffix.lower() not in SUPPORTED:
             raise EngineError(f"not a supported document type (use {', '.join(SUPPORTED)}).")
-        dest = (outdir or src.parent) / (src.stem + ".pdf")
+        dest = _target(src, outdir)
+        for pdf, document in (written or {}).items():
+            if _same_entry(pdf, dest):  # a link is replaced, not followed, so what it points to stays
+                result.pdf = None
+                raise EngineError(
+                    f"{dest.name} was already written in this run, from {document}. "
+                    "Convert this one with a different -o folder."
+                )
         result.pdf = str(dest)
         if dest.exists() and not overwrite:
             raise EngineError(f"{dest.name} already exists. Use --overwrite to replace it, or -o to write elsewhere.")
@@ -151,6 +212,8 @@ def convert_one(src: Path, engine: Engine, outdir: Optional[Path], overwrite: bo
             partial = dest.with_name(dest.name + ".docpdf-partial")
             shutil.copyfile(produced, partial)
             os.replace(partial, dest)
+            if written is not None:
+                written[dest] = src
         result.ok = True
     except EngineError as exc:
         result.error = str(exc)
