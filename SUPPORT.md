@@ -1,0 +1,30 @@
+# Support
+
+Questions go to [Discussions](https://github.com/RazorII/docpdf/discussions/categories/q-a), bugs to [Issues](https://github.com/RazorII/docpdf/issues/new/choose), security problems to [SECURITY.md](SECURITY.md).
+
+## What never goes in an issue
+
+An issue is public, and an edit doesn't take anything back. So never post:
+
+- **A document, its PDF or a page of either**, not even a screenshot or a crop. Describe it by its kind instead: "a two-page contract with a logo in the header", "a CV with two columns".
+- **The `docpdf --json` output as it is.** It holds your file paths, and the warnings can quote your document. With jq installed, this prints only the parts that are safe to post:
+
+  ```
+  docpdf --json FILE -o OUTDIR | jq '.results[] | {ok, pages, expected_pages, fonts_checked, text_checked, images_expected, images_in_pdf, layout, tracked_changes, problems}'
+  ```
+
+The best report is a small document you made up that shows the same problem. Type a few lines with the same layout, font and settings, and convert that. You can attach a made-up document.
+
+## Known and planned
+
+We know about these already, so they need no new issue unless one behaves differently from what's written here. Bigger additions are in the README's [What's planned](README.md#whats-planned).
+
+- **docpdf can't be sure about every header and footer.** A Word document can store headers and footers it never prints, and the PDF doesn't say which ones should be there. docpdf warns when one is missing that it's sure about. For the others you get a note: those of a section that starts in the middle of a page or in a new column, some even-page ones, and some in documents with several sections. So the note can also come up when nothing is wrong. In an `.odt` docpdf checks no headers or footers and says nothing. Meanwhile, look at the pages when a letterhead or a footer matters.
+- **Hidden tracked changes aren't always gone.** LibreOffice prints some deleted words even when the document hides its changes. docpdf looks for them in the PDF, but it can miss very short ones and words the document also has elsewhere. Meanwhile, accept or reject the changes in the document when a deletion has to be gone.
+- **The warning about deleted text can be wrong.** docpdf goes by the words, so it can take the same words from another place, such as a cross-reference that was never updated, for the deleted ones. Meanwhile, look for them on the page.
+- **A Strict Open XML `.docx` isn't checked for text, pictures or tracked changes.** Word can save one on request, and docpdf says so in a note. Meanwhile, save it as a normal Word document.
+- **docpdf doesn't accept or reject tracked changes.** It tells you when the PDF shows them. Meanwhile, accept or reject them in Word or LibreOffice, then convert again.
+- **`.doc` and `.rtf` files get fewer checks.** docpdf can't look inside them for text, pictures or tracked changes, and it can't read a `.doc`'s fonts either. Meanwhile, save a copy as `.docx` and convert that.
+- **Text in some scripts, such as Hindi and Thai, can be called missing when it's in the PDF.** The library docpdf reads PDFs with can lose vowel signs and tone marks there. Meanwhile, look for the words on the page.
+- **On a Mac, Times and Courier come out as Liberation Serif and Liberation Mono.** The letter widths are the same, so lines and pages break as they should. The cause is in LibreOffice ([tdf#151883](https://bugs.documentfoundation.org/show_bug.cgi?id=151883)).
+- **In claude.ai, docpdf has to be installed again in each chat**, because every chat starts in a fresh sandbox.

@@ -13,10 +13,11 @@ Most headless converters stop at "a PDF came out". docpdf also checks the things
 
 - **Page count.** Word records how many pages a .docx had when it was last saved. If the PDF has a different count, the layout shifted.
 - **Fonts.** If the PDF contains a font the document never asked for, the converter couldn't find the right one and swapped in a lookalike. That changes line breaks, spacing and often the page count.
-- **Text.** Every paragraph of the document, including headers, footers, footnotes and text boxes, has to be findable in the PDF's text. A dropped text box or letterhead shows up here.
+- **Text.** Every paragraph of the document, including footnotes, text boxes and the headers and footers it prints, has to be findable in the PDF's text. A dropped text box or letterhead shows up here. Some headers and footers docpdf can't be sure about: when one of those isn't in the PDF, it prints a note. [SUPPORT.md](SUPPORT.md#known-and-planned) says which.
 - **Pictures.** The PDF has to hold at least as many pictures as the document places, so a lost logo or signature image doesn't slip through.
+- **Tracked changes.** If the document has tracked changes and the PDF shows them, docpdf says so. Otherwise a contract can go out with the old price struck through beside the new one.
 
-Any of these prints a warning. With `--strict` it fails instead, so a script can stop before a bad PDF goes to print.
+Any of these prints a warning. With `--strict` docpdf then exits with code 4, so a script can stop before a bad PDF goes to print.
 
 docpdf also says when the pages are worth a look. Pictures, text boxes, drawn shapes, floating objects, columns and charts are where a converter is most likely to put something in the wrong place, and no automatic check sees a logo that moved. When a document has any of them, or a check failed, the output ends with `Worth a look at the pages:` and the reasons (`visual_check` in `--json`, with `image_pages` listing the pages that hold pictures).
 
@@ -70,14 +71,16 @@ To update later, install the new release's wheel the same way, with `--force` ad
 ```
 docpdf report.docx                 # writes report.pdf next to it
 docpdf *.docx -o pdfs/             # several at once, into another folder
-docpdf letter.doc --strict         # exit 4 if a check finds a mismatch
+docpdf letter.doc --strict         # exit 4 if there's a warning
 docpdf contract.docx --json        # machine-readable results
 docpdf --engines                   # list the converters installed
 ```
 
 An existing PDF is never replaced unless you pass `--overwrite`. The original document is never touched: docpdf converts a copy in a temporary folder.
 
-Formats: `.docx`, `.doc`, `.rtf` and `.odt`. The font check covers `.docx`, `.rtf` and `.odt`, and a `.doc` gets a note saying its fonts weren't checked; the text, picture and layout checks cover `.docx` and `.odt`. The page-count check needs a `.docx` whose saving app recorded a page count, which Word always does.
+If two documents in one run would become the same PDF, such as `a/report.docx` and `b/report.docx` with `-o pdfs/`, docpdf converts the first and refuses the second, with or without `--overwrite`.
+
+Formats: `.docx`, `.doc`, `.rtf` and `.odt`. The font check covers `.docx`, `.rtf` and `.odt`, and a `.doc` gets a note saying its fonts weren't checked; the text, picture, layout and tracked-changes checks cover `.docx` and `.odt`. The page-count check needs a `.docx` whose saving app recorded a page count, which Word always does.
 
 | Exit code | Meaning |
 |---|---|
@@ -85,7 +88,17 @@ Formats: `.docx`, `.doc`, `.rtf` and `.odt`. The font check covers `.docx`, `.rt
 | 1 | At least one document failed to convert |
 | 2 | Bad command-line arguments |
 | 3 | No converter installed |
-| 4 | `--strict` and at least one check found a mismatch |
+| 4 | `--strict` and at least one document got a warning |
+
+### Tracked changes
+
+Whether a PDF shows tracked changes depends on a setting saved in the document. docpdf reads it and tells you which way it went:
+
+- **The PDF shows them:** deleted text struck through, new text beside it, bars in the margin. That's a warning, so `--strict` stops on it. For a clean copy, accept or reject the changes in the document, then convert again.
+- **The document hides them:** the PDF should read as if every change were accepted, and docpdf prints a note. LibreOffice doesn't always leave deleted words out, for example when their formatting was changed too. So docpdf looks for them in the PDF and warns when it finds them as normal text. It can miss very short ones and words the document also has elsewhere, so look at the pages when a deletion has to be gone.
+- **docpdf can't tell:** the changes are in a header or footer whose words don't settle whether it was printed, such as a page number. That's a warning too.
+
+In `--json`, `tracked_changes` counts the changes (`inserted`, `deleted`, `moved`, `formatting`) and says whether the PDF shows them (`shown`). `shown` is `null` when docpdf can't tell, and all of `tracked_changes` is `null` when it can't look, as in a `.doc` or `.rtf`.
 
 ## Converters
 
@@ -116,6 +129,13 @@ Claude Code doesn't update plugins from this marketplace on its own until you le
 
 On macOS the skill also covers rendering a Word document that another skill has just written, so Claude checks the layout with the Mac's real fonts.
 
+## What's planned
+
+Nothing here has a date yet.
+
+- Microsoft Word as a converter, on a Mac and on Windows, once it has been tested against a licensed copy.
+- A benchmark on a public set of Word documents: how many pass every check, and with which LibreOffice version.
+
 ## Development
 
 ```
@@ -127,7 +147,7 @@ The tests build their own small Word documents, so the repo carries no binaries.
 
 ## Questions and bugs
 
-Ask questions in [Discussions](https://github.com/RazorII/docpdf/discussions/categories/q-a). Report bugs in [Issues](https://github.com/RazorII/docpdf/issues), and include the `docpdf --json` output if you can. To fix something yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Ask questions in [Discussions](https://github.com/RazorII/docpdf/discussions/categories/q-a). Report bugs in [Issues](https://github.com/RazorII/docpdf/issues/new/choose). An issue is public, and the `docpdf --json` output holds file paths and text from your document, so read [what never goes in an issue](SUPPORT.md#what-never-goes-in-an-issue) first. [Known and planned](SUPPORT.md#known-and-planned) lists what we know about already. To fix something yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacy
 

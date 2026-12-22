@@ -81,7 +81,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="converter to use (default: the best one installed)",
     )
     parser.add_argument("--overwrite", action="store_true", help="replace a PDF that already exists")
-    parser.add_argument("--strict", action="store_true", help="fail (exit 4) when a check finds a mismatch")
+    parser.add_argument("--strict", action="store_true", help="fail (exit 4) when a document gets a warning")
     parser.add_argument("--timeout", type=float, default=180, help="seconds allowed per document (default 180)")
     parser.add_argument("--json", action="store_true", help="print results as JSON")
     parser.add_argument("--engines", action="store_true", help="list the converters found on this computer")

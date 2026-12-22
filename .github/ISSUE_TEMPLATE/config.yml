@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Known and planned
+    url: https://github.com/RazorII/docpdf/blob/main/SUPPORT.md#known-and-planned
+    about: What we already know about. Check it before you write.
+  - name: Security problem
+    url: https://github.com/RazorII/docpdf/security/advisories/new
+    about: Report it privately, never in an issue.
+  - name: Question or idea
+    url: https://github.com/RazorII/docpdf/discussions
+    about: Ask, or suggest something, in Discussions.

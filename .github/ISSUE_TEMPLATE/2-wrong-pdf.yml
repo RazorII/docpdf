@@ -1,0 +1,79 @@
+name: Wrong PDF or wrong warning
+description: The PDF doesn't match the document, or docpdf warned about something that's fine.
+title: "PDF: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. This issue is public, and an edit doesn't take anything back, so read [what never goes in an issue](https://github.com/RazorII/docpdf/blob/main/SUPPORT.md#what-never-goes-in-an-issue) before you paste: no documents, PDFs or pages, not even a screenshot, and no `docpdf --json` output as it is. The title is public too.
+
+        The best report is a small document you made up that shows the same problem. You can attach that one.
+
+        Before you write, check SUPPORT.md's [Known and planned](https://github.com/RazorII/docpdf/blob/main/SUPPORT.md#known-and-planned).
+  - type: input
+    id: version
+    attributes:
+      label: docpdf version
+      description: "`docpdf --version`"
+      placeholder: docpdf X.Y.Z
+    validations:
+      required: true
+  - type: input
+    id: libreoffice
+    attributes:
+      label: LibreOffice version
+      description: "`docpdf --engines` shows it. Leave out the path if it holds your name."
+      placeholder: LibreOffice 26.8.3
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: "For example macOS 15.6, Windows 11 or Ubuntu 24.04."
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong
+      options:
+        - the PDF is wrong and docpdf didn't warn
+        - docpdf warned and the PDF is fine
+        - the PDF is wrong and docpdf warned about it
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Document format
+      options:
+        - .docx
+        - .doc
+        - .rtf
+        - .odt
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What the document has, and what the PDF shows
+      description: "Describe the part that's wrong by its kind, such as a text box, a header, a table or a font. Never quote a real document."
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What docpdf said
+      description: "The output of the jq filter in SUPPORT.md, or the warning without file names, paths or words from your document."
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you post
+      options:
+        - label: Anything I quoted or attached comes from a document I made up, not from a real one.
+          required: true

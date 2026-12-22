@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in docpdf is broken, from the install to a conversion.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. This issue is public, and an edit doesn't take anything back, so read [what never goes in an issue](https://github.com/RazorII/docpdf/blob/main/SUPPORT.md#what-never-goes-in-an-issue) before you paste: no documents, PDFs or pages, not even a screenshot, and no `docpdf --json` output as it is. The title is public too.
+
+        A security problem goes [privately](https://github.com/RazorII/docpdf/security/advisories/new), not here.
+
+        Before you write, check SUPPORT.md's [Known and planned](https://github.com/RazorII/docpdf/blob/main/SUPPORT.md#known-and-planned).
+  - type: input
+    id: version
+    attributes:
+      label: docpdf version
+      description: "`docpdf --version`"
+      placeholder: docpdf X.Y.Z
+    validations:
+      required: true
+  - type: input
+    id: libreoffice
+    attributes:
+      label: LibreOffice version
+      description: "`docpdf --engines` shows it. Leave out the path if it holds your name. If LibreOffice isn't found, write that."
+      placeholder: LibreOffice 26.8.3
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: "For example macOS 15.6, Windows 11 or Ubuntu 24.04."
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed docpdf
+      options:
+        - uv tool install, as the README says
+        - pipx, as the README says
+        - in claude.ai
+        - a checkout of the repository
+        - another way
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command
+      description: "What you ran, with every path and file name replaced by a placeholder, such as `docpdf FILE.docx -o OUTDIR`."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What docpdf said
+      description: "The error or warning, without file names, paths or words from your document, or the output of the jq filter in SUPPORT.md."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you post
+      options:
+        - label: Nothing above holds text from my documents, a path or a file name.
+          required: true

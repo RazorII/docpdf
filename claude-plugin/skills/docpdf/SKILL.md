@@ -7,7 +7,7 @@ compatibility: Needs docpdf 0.1.9 or newer (the plugin doesn't install it), Libr
 
 # docpdf: Word documents to faithful PDFs
 
-docpdf converts a document, then checks the result: the page count Word recorded against the PDF's, the fonts the document asks for against the fonts in the PDF, that every paragraph of text made it in, and that no picture went missing. A conversion can "succeed" and still be wrong, so the checks, and a look at the pages when it's worth it, are part of the job.
+docpdf converts a document, then checks the result: the page count Word recorded against the PDF's, the fonts the document asks for against the fonts in the PDF, that the text made it in, that no picture went missing, and whether the PDF shows tracked changes. A conversion can "succeed" and still be wrong, so the checks, and a look at the pages when it's worth it, are part of the job.
 
 This skill needs **docpdf 0.1.9 or newer**, and **LibreOffice, which is required**: docpdf can't convert anything without it. It works wherever you can run shell commands: Claude Code on macOS, Windows or Linux, and claude.ai's own sandbox (tested 2026-10-23: Ubuntu 24.04, LibreOffice 24.2 already installed, uv available).
 
@@ -33,7 +33,8 @@ docpdf --json FILE [FILE ...] [-o OUTDIR]
 
 - Without `-o`, each PDF is written next to its document.
 - docpdf refuses to replace an existing PDF. Only add `--overwrite` once the user has said the old PDF can go.
-- Add `--strict` in scripts that must stop on a mismatch (exit code 4).
+- Two documents with the same name can't go into one `-o` folder: the second one fails, with or without `--overwrite`. Convert it into another folder.
+- Add `--strict` in scripts that must stop on any warning (exit code 4).
 
 Exit codes: 0 converted (read the warnings anyway), 1 a document failed, 2 bad arguments, 3 no converter, 4 a strict check failed.
 
@@ -47,8 +48,15 @@ For each entry in `results`:
 - `stand_ins` / `notes`: a font the document asks for wasn't used, and a free font with exactly the same letter widths stood in (Carlito for Calibri, Caladea for Cambria, Liberation for Arial, Helvetica, Times New Roman, Times, Courier New and Courier). Lines and pages break as in the original; only the letter shapes differ slightly. Mention it in one line, in the note's own terms: usually the font isn't installed, but on a Mac, Times and Courier are installed and LibreOffice can't use them (LibreOffice bug tdf#151883), so installing them changes nothing. It isn't a failure, unless the user needs the exact typeface (a brand font, say), in which case the original font has to be installed.
 - `pages` vs `expected_pages`: a difference means the layout reflowed, usually because of the font swap.
 - `missing_text` not empty: those passages aren't in the PDF. Usually a text box, header or footer was dropped. Name the first one or two.
+- `unsure_text` not empty: a header or footer isn't in the PDF, and docpdf can't tell whether it should be, mostly in documents with several sections. It isn't a failure. Look at the pages, and tell the user if a letterhead or a footer is missing. In an `.odt`, docpdf never checks headers and footers, and says nothing.
+- `tracked_changes`: how many tracked changes the document has, and `shown`, whether the PDF shows them.
+  - `shown` true: the PDF has the changes marked, with deleted text struck through. Tell the user before the PDF goes anywhere, with the example from the warning. For a clean copy, the user decides which changes to accept or reject; never decide that for them.
+  - A warning that deleted text is shown as normal text: say so first, because nothing in the PDF marks those words as deleted.
+  - `shown` false and counts above 0, without such a warning: pass on the note in one line. If a deletion has to be gone (an old price, a name), look for it on the pages first: docpdf can miss very short ones and words the document also has elsewhere.
+  - `shown` null: the changes are in a header or footer, and docpdf can't tell whether it was printed. Look at the pages.
+  - `tracked_changes` itself `null`: docpdf couldn't look (always so for `.doc` and `.rtf`). Say so if the document may have tracked changes.
 - `images_in_pdf` lower than `images_expected`: a picture (often a logo or a signature) is missing.
-- `fonts_checked` false: the font check couldn't run, and a note says why. A binary `.doc` never gets it, so a swapped font wouldn't show; say so, and if the fonts matter, offer to convert a `.docx` copy instead. `text_checked` false (`.doc`, `.rtf`): the text and picture checks couldn't run either, so say that too.
+- `fonts_checked` false: the font check couldn't run, and a note says why. A binary `.doc` never gets it, so a swapped font wouldn't show; say so, and if the fonts matter, offer to convert a `.docx` copy instead. `text_checked` false: the text, picture and tracked-changes checks couldn't run either, so say that too. That's always so for `.doc` and `.rtf`, and for the odd `.docx` docpdf can't read, where a note says why.
 
 ## 4. Decide whether to look at the pages
 

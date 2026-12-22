@@ -1,6 +1,6 @@
 # docpdf plugin for Claude
 
-Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PDF actually matches its document: the page count, the fonts, every paragraph of text and every picture. When a check fails, Claude tells you what went wrong. It also tells you whether it looked at the pages itself, and offers to when it didn't.
+Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PDF actually matches its document: the page count, the fonts, the text and the pictures. It also warns when the PDF shows the document's tracked changes. When a check fails, Claude tells you what went wrong. Claude also tells you whether it looked at the pages itself, and offers to when it didn't.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PD
 
 ## Examples
 
-- "Turn `contract.docx` into a PDF I can send." Claude converts it and tells you whether the PDF matches: same page count, same fonts, all the text and pictures.
+- "Turn `contract.docx` into a PDF I can send." Claude converts it and tells you whether the PDF matches: same page count, same fonts, all the text and pictures, and no tracked changes showing.
 - "Convert every Word file in this folder to PDF and put the PDFs in `out/`." Claude converts them in one run and lists any file whose PDF doesn't match.
 - "The PDF of my CV has the wrong font. Make it again and tell me what went wrong." Claude converts it, names the font the document asks for that this computer doesn't have, and offers to install it and convert again.
 - "Check how the report you just wrote looks." After another skill writes a `.docx`, Claude renders it and looks at the pages.
