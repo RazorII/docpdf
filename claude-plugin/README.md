@@ -6,7 +6,7 @@ Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PD
 
 - **LibreOffice is required.** docpdf converts with LibreOffice and can't convert anything without it. If it's missing, Claude tells you and points you to the install instructions, which say how to get it on each system.
 - **A place where Claude can run commands:** Claude Code on macOS, Windows or Linux, or claude.ai's own sandbox (tested 2026-10-23: LibreOffice is already installed there).
-- docpdf 0.1.9 or newer, installed as [its README says](https://github.com/RazorII/docpdf#install), with Python 3.10 or newer. The plugin doesn't install it. In claude.ai each new chat starts in a fresh sandbox, so docpdf has to be installed again in each chat.
+- docpdf 0.1.10 or newer, installed as [its README says](https://github.com/RazorII/docpdf#install), with Python 3.10 or newer. The plugin doesn't install it. In claude.ai each new chat starts in a fresh sandbox, so docpdf has to be installed again in each chat.
 
 ## What the plugin runs
 

@@ -45,16 +45,16 @@ The cause is a macOS trap. With `--headless`, LibreOffice switches to a renderer
 You need Python 3.10 or newer and **LibreOffice, which is required**: docpdf converts with it and can't convert anything without it.
 
 ```
-uv tool install https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl
+uv tool install https://github.com/RazorII/docpdf/releases/download/v0.1.10/docpdf-0.1.10-py3-none-any.whl
 ```
 
 or with pipx:
 
 ```
-pipx install https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl
+pipx install https://github.com/RazorII/docpdf/releases/download/v0.1.10/docpdf-0.1.10-py3-none-any.whl
 ```
 
-The wheel is attached to the [v0.1.9 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.9), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.1.9-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
+The wheel is attached to the [v0.1.10 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.10), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.1.10-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
 
 LibreOffice:
 

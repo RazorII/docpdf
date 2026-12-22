@@ -2,14 +2,14 @@
 name: docpdf
 description: Convert Word documents (.docx, .doc, .rtf, .odt) to PDF from the command line with docpdf, which converts with LibreOffice and then checks the PDF's page count, fonts, text and pictures against the document. Use whenever the user wants a Word file as a PDF (to print, sign, send, attach or upload), asks to convert doc/docx/rtf/odt to PDF, a PDF made from a Word file looks wrong, or you need to render a Word document to check how it looks (especially on macOS).
 license: MIT
-compatibility: Needs docpdf 0.1.9 or newer (the plugin doesn't install it), LibreOffice, Python 3.10 or newer, and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Converting uses no network.
+compatibility: Needs docpdf 0.1.10 or newer (the plugin doesn't install it), LibreOffice, Python 3.10 or newer, and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Converting uses no network.
 ---
 
 # docpdf: Word documents to faithful PDFs
 
 docpdf converts a document, then checks the result: the page count Word recorded against the PDF's, the fonts the document asks for against the fonts in the PDF, that the text made it in, that no picture went missing, and whether the PDF shows tracked changes. A conversion can "succeed" and still be wrong, so the checks, and a look at the pages when it's worth it, are part of the job.
 
-This skill needs **docpdf 0.1.9 or newer**, and **LibreOffice, which is required**: docpdf can't convert anything without it. It works wherever you can run shell commands: Claude Code on macOS, Windows or Linux, and claude.ai's own sandbox (tested 2026-10-23: Ubuntu 24.04, LibreOffice 24.2 already installed, uv available).
+This skill needs **docpdf 0.1.10 or newer**, and **LibreOffice, which is required**: docpdf can't convert anything without it. It works wherever you can run shell commands: Claude Code on macOS, Windows or Linux, and claude.ai's own sandbox (tested 2026-10-23: Ubuntu 24.04, LibreOffice 24.2 already installed, uv available).
 
 ## 1. Find docpdf
 
@@ -19,7 +19,7 @@ uv puts the command in `~/.local/bin`, which often isn't on the shell's PATH. So
 2. `~/.local/bin/docpdf --version` (on Windows, `%USERPROFILE%\.local\bin\docpdf.exe --version`)
 3. `"$(uv tool dir --bin)/docpdf" --version`, when uv is installed
 
-Use whichever works for everything below. This plugin doesn't install docpdf. If none of them works, or the version is older than 0.1.9, tell the user that this skill needs docpdf 0.1.9 or newer, point them to the install instructions at https://github.com/RazorII/docpdf#install, and stop.
+Use whichever works for everything below. This plugin doesn't install docpdf. If none of them works, or the version is older than 0.1.10, tell the user that this skill needs docpdf 0.1.10 or newer, point them to the install instructions at https://github.com/RazorII/docpdf#install, and stop.
 
 Then run `docpdf --engines`. Exit code 3 means LibreOffice isn't installed, and nothing can be converted until it is. Tell the user that plainly, point them to the same install instructions, which say how to get LibreOffice on each system, and stop.
 
