@@ -1,0 +1,388 @@
+"""Tracked changes: docpdf says when they're in the PDF, and never takes them for missing text.
+
+Every case is a real document that LibreOffice converts here, because what it prints of a change is the
+question. Each is converted twice, once as Word stores it and once with "No Markup" stored in it.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections import namedtuple
+
+import pytest
+
+from conftest import make_docx, make_rtf
+from docpdf import cli
+from docpdf.engines import LibreOffice
+from wordxml import (HIDE, as_odt, as_pdfs, checked, colours, deleted, docx, field, formatted, inserted, mark, moved,
+                     note_ref, para, picture, png, row, run, section, table, text, text_box)
+
+SHOWN, KEPT, NOTHING, ACCEPTED = "shown", "kept", "nothing", "accepted"
+
+# counts is inserted, deleted, moved, formatting. gone lists words that only the shown PDF has.
+Case = namedtuple("Case", "document counts shown hidden gone example", defaults=(ACCEPTED, "", ""))
+
+LOGO, OLD_LOGO = png(200, 30, 30), png(30, 30, 200)
+OLD, NEW = "1,200 dollars", "950 dollars"
+VANISH, VANISH_OFF = "<w:vanish/>", '<w:vanish w:val="0"/>'
+FROM, TO = moved("The gate stays shut at night.")
+FEE = para(run("The fee is "), deleted(OLD), inserted(NEW), run(" per month."))
+
+
+def deletion(content: str, author: str = "Ann") -> str:
+    return f"<w:del {mark(author)}>{content}</w:del>"
+
+
+CASES = {
+    # Words
+    "a new price": Case(dict(body=FEE), (1, 1, 0, 0), SHOWN, gone="1,200 dollars", example="1,200 dollars"),
+    "the new price first": Case(
+        dict(body=para(run("The fee is "), inserted("950 dollars"), deleted("1,200 dollars"), run("."))),
+        (1, 1, 0, 0), SHOWN, gone="1,200 dollars", example="1,200 dollars"),
+    "only inserted words": Case(dict(body=para(run("Open"), inserted(" every day"), run("."))), (1, 0, 0, 0), SHOWN),
+    "only a comma deleted": Case(dict(body=para(run("Two"), deleted(","), run(" three."))), (0, 1, 0, 0), SHOWN),
+    "one letter in a word": Case(
+        dict(body=para(run("The kettle lic"), deleted("e"), inserted("en"), run("ce stays."))), (1, 1, 0, 0), SHOWN,
+        example="e"),
+    "a deleted paragraph": Case(
+        dict(body=text("Before.") + para(deleted("The whole clause about lanterns is gone."),
+                                         props=f"<w:rPr><w:del {mark()}/></w:rPr>") + text("After.")),
+        (0, 1, 0, 0), SHOWN, gone="lanterns", example="The whole clause about lanterns is gone."),
+    "a split paragraph": Case(
+        dict(body=para(run("First half."), props=f"<w:rPr><w:ins {mark()}/></w:rPr>") + text("Second half.")),
+        (1, 0, 0, 0), SHOWN),
+    "a moved sentence": Case(dict(body=para(FROM) + text("In between.") + para(TO)), (0, 0, 1, 0), SHOWN),
+    "deleted in another person's insertion": Case(
+        dict(body=para(run("The fee is "), f'<w:ins {mark("Ann")}>{deleted("two hundred pearls", "Bob")}</w:ins>',
+                       run("."))), (1, 1, 0, 0), SHOWN, gone="pearls", example="two hundred pearls"),
+    # Places
+    "in a table": Case(
+        dict(body=table(row(run("Gate code ") + deleted("north lantern") + inserted("south lantern")))),
+        (1, 1, 0, 0), SHOWN, gone="north", example="north lantern"),
+    "a deleted table row": Case(
+        dict(body=table(row(run("Kept row.")), row(deleted("Striped row."), props=f"<w:del {mark()}/>"))),
+        (0, 2, 0, 0), SHOWN, gone="Striped", example="Striped row."),
+    "in a text box": Case(
+        dict(body=para(run("Beside the box."), text_box(para(run("Pool "), deleted("closed"), inserted("open"))))),
+        (1, 1, 0, 0), SHOWN, gone="closed", example="closed"),
+    "a deleted text box": Case(
+        dict(body=para(run("Kept line."), deletion(text_box(text("Orchard notice in a box."))))),
+        (0, 1, 0, 0), SHOWN, gone="Orchard", example="Orchard notice in a box."),
+    "in a footnote": Case(
+        dict(body=para(run("See below."), note_ref(1)),
+             footnotes={1: run("Walnut ") + deleted("trees") + inserted("shrubs")}),
+        (1, 1, 0, 0), SHOWN, gone="trees", example="trees"),
+    "a deleted footnote": Case(
+        dict(body=para(run("See below."), deletion(note_ref(1))), footnotes={1: run("Walnut trees near the wall.")}),
+        (0, 1, 0, 0), SHOWN, gone="Walnut"),
+    "a deleted endnote": Case(
+        dict(body=para(run("See below."), deletion(note_ref(1, kind="endnote"))),
+             endnotes={1: run("Walnut trees near the wall.")}),
+        (0, 1, 0, 0), SHOWN, gone="Walnut"),
+    "in the header": Case(
+        dict(body=text("Body."), sections=section('<w:headerReference w:type="default" r:id="rIdTop"/>'),
+             headers={"rIdTop": para(run("Harbour "), deleted("draft"), inserted("final"))}),
+        (1, 1, 0, 0), SHOWN, gone="draft", example="draft"),
+    "a deleted picture": Case(
+        dict(body=para(run("Logos "), picture("rIdNew"), deletion(picture("rIdOld"))),
+             pictures={"rIdNew": LOGO, "rIdOld": OLD_LOGO}), (0, 1, 0, 0), SHOWN),
+    # Formatting
+    "bold words": Case(dict(body=para(run("Plain, "), run("bold.", formatted()))), (0, 0, 0, 1), SHOWN),
+    "a centred paragraph": Case(
+        dict(body=para(run("Centred."), props=f'<w:jc w:val="center"/><w:pPrChange {mark()}><w:pPr/></w:pPrChange>')),
+        (0, 0, 0, 1), SHOWN),
+    # Fields without a stored result. LibreOffice works some of them out, and those print.
+    "a deleted page number": Case(
+        dict(body=para(run("Page "), deletion(field("PAGE", tag="delInstrText")), run(" of the lease."))),
+        (0, 1, 0, 0), SHOWN, gone="Page 1"),
+    "a page number deleted piece by piece": Case(
+        dict(body=para(run("Page "), re.sub("<w:r>.*?</w:r>", lambda m: deletion(m.group()), field("PAGE", tag="delInstrText")),
+                       run(" of the lease."))), (0, 4, 0, 0), SHOWN, gone="Page 1"),
+    "a page number moved away": Case(
+        dict(body=para(run("Page "), f'<w:moveFrom {mark()}>{field("PAGE")}</w:moveFrom>', run(" of the lease."))),
+        (0, 0, 1, 0), SHOWN, gone="Page 1"),
+    "an inserted page number": Case(
+        dict(body=para(run("Page "), f'<w:ins {mark()}>{field("PAGE")}</w:ins>')), (1, 0, 0, 0), SHOWN),
+    "an inserted page number in hidden text": Case(
+        dict(body=para(run("Page "), f'<w:ins {mark()}>{field("PAGE")}</w:ins>'.replace(
+            "<w:r>", f"<w:r><w:rPr>{VANISH}</w:rPr>"))), (1, 0, 0, 0), NOTHING),
+    "a page number inserted and deleted by one person": Case(
+        dict(body=para(run("Page "), f'<w:ins {mark()}>{deletion(field("PAGE", tag="delInstrText"))}</w:ins>')),
+        (1, 1, 0, 0), KEPT, KEPT),
+    "a page number in a deleted row": Case(
+        dict(body=table(row(run("Kept.")), row(field("PAGE"), props=f"<w:del {mark()}/>"))), None, KEPT, KEPT),
+    "a deleted index entry": Case(
+        dict(body=para(run("Kettles"), deletion(field('XE "kettle"', tag="delInstrText")))), (0, 1, 0, 0), NOTHING),
+    "another code in a field that stays": Case(
+        dict(body=para(run("Page "), field("PAGE", "1").replace(
+            run(" PAGE ", tag="instrText"), deletion(run(" PAGE ", tag="delInstrText"))
+            + f'<w:ins {mark()}>{run(" NUMPAGES ", tag="instrText")}</w:ins>'))), (1, 1, 0, 0), NOTHING),
+    "a page number in bold": Case(
+        dict(body=para(run("Page "), field("PAGE").replace("<w:r>", f"<w:r><w:rPr>{formatted()}</w:rPr>"))),
+        None, NOTHING),
+    # Changes that leave no mark on the page
+    "a section change": Case(
+        dict(body=text("Body."), sections=section(old='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>')),
+        (0, 0, 0, 1), NOTHING),
+    "a table's width": Case(
+        dict(body=table(row(run("Cell.")), props=f"<w:tblPrChange {mark()}><w:tblPr/></w:tblPrChange>")),
+        (0, 0, 0, 1), NOTHING),
+    "an inserted row with old words": Case(
+        dict(body=table(row(run("Old row.")), row(run("New row."), props=f"<w:ins {mark()}/>"))),
+        (1, 0, 0, 0), NOTHING),
+    "a paragraph mark's font": Case(
+        dict(body=para(run("Body."), props=f"<w:rPr><w:b/><w:rPrChange {mark()}><w:rPr/></w:rPrChange></w:rPr>")),
+        (0, 0, 0, 1), NOTHING),
+    "an empty insertion": Case(dict(body=para(run("Body."), f"<w:ins {mark()}/>")), (1, 0, 0, 0), NOTHING),
+    # Deleted words that print as ordinary words
+    "deleted and reformatted": Case(
+        dict(body=para(run("The fee is "), deleted("1,200 dollars", "Bob", formatted()), run(" per month."))),
+        (0, 1, 0, 1), SHOWN, KEPT, example="1,200 dollars"),
+    "inserted and deleted by one person": Case(
+        dict(body=para(run("The fee is "), f'<w:ins {mark()}>{deleted("1,200 dollars")}</w:ins>', run(" per month."))),
+        (1, 1, 0, 0), KEPT, KEPT, example="1,200 dollars"),
+    "moved and deleted by one person": Case(
+        dict(body=para(run("The fee is "), f'<w:moveTo {mark()}>{deleted("1,200 dollars")}</w:moveTo>', run("."))),
+        (0, 1, 1, 0), KEPT, KEPT, example="1,200 dollars"),
+    "inserted and moved away by one person": Case(
+        dict(body=para(run("The fee is "), f'<w:ins {mark()}><w:moveFrom {mark()}>{run(OLD)}</w:moveFrom></w:ins>',
+                       run(" per month."))), (1, 0, 1, 0), KEPT, KEPT, example=OLD),
+    "an insertion inside another person's deletion": Case(
+        dict(body=para(run("The fee is "), deletion(f'<w:ins {mark("Ann")}>{run(OLD, tag="delText")}</w:ins>', "Bob"),
+                       run(" per month."))), (1, 1, 0, 0), SHOWN, KEPT, example=OLD),
+    "a deleted row with unmarked words": Case(
+        dict(body=table(row(run("Kept row.")), row(run("Striped row."), props=f"<w:del {mark()}/>"))),
+        (0, 1, 0, 0), KEPT, KEPT, example="Striped row."),
+    "a deleted cell with unmarked words": Case(
+        dict(body=table(row(run("Kept cell.")), row(run("Striped cell."), cell=f"<w:cellDel {mark()}/>"))),
+        (0, 1, 0, 0), KEPT, KEPT, example="Striped cell."),
+    "a deleted, reformatted text box": Case(
+        dict(body=para(run("Kept line."), deletion(text_box(para(run("Orchard notice.", formatted()))), "Bob"))),
+        (0, 1, 0, 1), SHOWN, KEPT, example="Orchard notice."),
+    "a deleted, reformatted footnote": Case(
+        dict(body=para(run("See below."), deletion(note_ref(1, formatted()), "Bob")),
+             footnotes={1: run("Walnut trees near the wall.")}), (0, 1, 0, 1), SHOWN, KEPT),
+    # The two halves of the same rule: another date is fine, a missing one isn't
+    "inserted and deleted by one person, undated": Case(
+        dict(body=para(run("The fee is "), f"<w:ins {mark(dated=False)}><w:del {mark(dated=False)}>"
+                       f'{run(OLD, tag="delText")}</w:del></w:ins>', run(" per month."))),
+        (1, 1, 0, 0), SHOWN, gone=OLD, example=OLD),
+    "moved away and reformatted": Case(
+        dict(body=para(run("The fee is "), f'<w:moveFrom {mark("Bob")}>{run(OLD, formatted())}</w:moveFrom>',
+                       run(" per month."))), (0, 0, 1, 1), SHOWN, gone=OLD),
+    # Hidden text ("vanish")
+    "a deletion in hidden text": Case(
+        dict(body=para(run("The fee is "), deleted(OLD, props=VANISH), run(" per month."))),
+        (0, 1, 0, 0), SHOWN, gone=OLD, example=OLD),
+    "hidden text moved away": Case(
+        dict(body=para(run("The fee is "), f"<w:moveFrom {mark()}>{run(OLD, VANISH)}</w:moveFrom>", run(" per month."))),
+        (0, 0, 1, 0), SHOWN, gone=OLD),
+    "hidden text inserted": Case(
+        dict(body=para(run("Open."), f"<w:ins {mark()}>{run('Rebate', VANISH)}</w:ins>")), (1, 0, 0, 0), NOTHING),
+    "inserted text that isn't hidden after all": Case(
+        dict(body=para(run("Open."), f"<w:ins {mark()}>{run('Rebate', VANISH_OFF)}</w:ins>")), (1, 0, 0, 0), SHOWN),
+    "hidden text inserted and deleted by one person": Case(
+        dict(body=para(run("Open."), f"<w:ins {mark()}>{deleted(OLD, props=VANISH)}</w:ins>")), (1, 1, 0, 0), NOTHING),
+    "a deleted, reformatted picture": Case(
+        dict(body=para(run("Logos "), picture("rIdNew"), deletion(picture("rIdOld", formatted()), "Bob")),
+             pictures={"rIdNew": LOGO, "rIdOld": OLD_LOGO}), (0, 1, 0, 1), SHOWN),
+}
+
+# What differs once LibreOffice has saved the document as .odt. It drops changes that have no place there, joins or
+# splits others, and prints a changed paragraph setting without any mark.
+ODT_COUNTS = {
+    "a new price": (1, 1, 0, 0),
+    "a deleted paragraph": (0, 1, 0, 0),
+    "a deleted table row": (0, 1, 0, 0),
+    "a deleted picture": (0, 1, 0, 0),
+    "a deleted footnote": (0, 1, 0, 0),
+    "in the header": (1, 1, 0, 0),
+    "a moved sentence": None,
+    "bold words": (0, 0, 0, 1),
+    "deleted and reformatted": (0, 1, 0, 1),
+    "a deleted, reformatted text box": (0, 1, 0, 1),
+}
+
+
+@pytest.fixture(scope="module")
+def converted(tmp_path_factory):
+    """{(case, hidden, suffix): (docpdf's result, the PDF)}"""
+    engine = LibreOffice()
+    if not engine.available():
+        pytest.skip("LibreOffice isn't installed")
+    folder = tmp_path_factory.mktemp("changes")
+    names, documents = {}, []
+    for i, (name, case) in enumerate(CASES.items()):
+        for hidden in (False, True):
+            document = docx(folder / f"case{i}{'h' if hidden else 's'}.docx", settings=HIDE if hidden else "",
+                            **case.document)
+            names[document.stem] = (name, hidden)
+            documents.append(document)
+    as_odt(engine, folder / "profile", folder, [d for d in documents if names[d.stem][0] in ODT_COUNTS])
+    documents = sorted(p for p in folder.iterdir() if p.suffix in (".docx", ".odt"))
+    pdfs = as_pdfs(engine, folder / "profile", folder / "pdf", documents)
+    return {(*names[d.stem], d.suffix): (checked(d, pdf), pdf) for d, pdf in pdfs.items()}
+
+
+def pdf_text(pdf) -> str:
+    from pypdf import PdfReader
+
+    return " ".join(" ".join((page.extract_text() or "").split()) for page in PdfReader(str(pdf)).pages)
+
+
+def verdict(result) -> str:
+    """Which of the four things docpdf said. Two of them are warnings, two are notes."""
+    said = [n for n in result.notes if "tracked changes" in n]
+    if result.warnings:
+        assert not said
+        assert result.visual_check["suggested"]
+        assert set(result.problems) <= set(result.visual_check["reasons"])
+    if result.problems == ["tracked changes are shown"]:
+        assert len(result.warnings) == 1 and "and the PDF shows them" in result.warnings[0]
+        return SHOWN
+    if result.problems == ["deleted text is shown as normal text"]:
+        assert len(result.warnings) == 1 and "some deleted text as normal text" in result.warnings[0]
+        return KEPT
+    assert result.problems == [] and result.warnings == [] and len(said) == 1
+    return NOTHING if "nothing in the PDF shows them" in said[0] else ACCEPTED
+
+
+def check(case, result, pdf, expected, counts, hidden):
+    assert result.missing_text == []
+    assert result.text_checked
+    assert verdict(result) == expected
+    if counts:
+        assert tuple(result.tracked_changes[k] for k in ("inserted", "deleted", "moved", "formatting")) == counts
+    assert result.tracked_changes["shown"] is (expected == SHOWN)
+    if case.gone:
+        assert (case.gone in pdf_text(pdf)) is not hidden
+    if expected == KEPT and case.example:
+        assert case.example in pdf_text(pdf)
+        assert f'(for example "{case.example}")' in result.warnings[0]
+    if expected == SHOWN:
+        assert f'(for example "{case.example}")' in result.warnings[0] if case.example else "bars" in result.warnings[0]
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_word_document_shows_its_changes(converted, name):
+    result, pdf = converted[name, False, ".docx"]
+    case = CASES[name]
+    check(case, result, pdf, case.shown, case.counts, False)
+    # LibreOffice marks changed words in colour, so the page itself says whether anything is marked. A paragraph
+    # split in two gets only the bar in the margin.
+    if name != "a split paragraph":
+        assert bool(colours(pdf)) is (case.shown == SHOWN)
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_word_document_hides_its_changes(converted, name):
+    result, pdf = converted[name, True, ".docx"]
+    case = CASES[name]
+    check(case, result, pdf, case.hidden, case.counts, True)
+    # The number in front of a footnote keeps the colour of its reformatting.
+    assert not colours(pdf) or name == "a deleted, reformatted footnote"
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+@pytest.mark.parametrize("name", ODT_COUNTS)
+def test_opendocument_changes(converted, name, hidden):
+    result, pdf = converted[name, hidden, ".odt"]
+    case = CASES[name]
+    check(case, result, pdf, case.hidden if hidden else case.shown, ODT_COUNTS[name], hidden)
+
+
+@pytest.mark.parametrize("suffix", [".docx", ".odt"])
+def test_a_hidden_deleted_picture_is_not_missing(converted, suffix):
+    shown, hidden = (converted["a deleted picture", h, suffix][0] for h in (False, True))
+    assert (shown.images_expected, shown.images_in_pdf) == (2, 2)
+    assert (hidden.images_expected, hidden.images_in_pdf) == (1, 1)
+
+
+def test_the_setting_that_decides(tmp_path, libreoffice):
+    """Either switch hides the changes. The one for formatting doesn't, and nor does tracking being on."""
+    settings = {
+        "": True,
+        '<w:revisionView w:markup="1"/>': True,
+        '<w:revisionView w:formatting="0"/>': True,
+        "<w:trackRevisions/>": True,
+        '<w:revisionView w:markup="0"/>': False,
+        '<w:revisionView w:markup="false"/>': False,
+        '<w:revisionView w:markup="off"/>': False,
+        '<w:revisionView w:insDel="0"/>': False,
+        '<w:revisionView w:markup="1" w:insDel="0"/>': False,
+        '<w:revisionView w:markup="0"/><w:trackRevisions/>': False,
+    }
+    documents = {docx(tmp_path / f"s{i}.docx", FEE, settings=s): shown for i, (s, shown) in enumerate(settings.items())}
+    for document, pdf in as_pdfs(libreoffice, tmp_path / "profile", tmp_path / "pdf", list(documents)).items():
+        result = checked(document, pdf)
+        assert ("1,200" in pdf_text(pdf)) is documents[document]
+        assert verdict(result) == (SHOWN if documents[document] else ACCEPTED)
+
+
+@pytest.mark.parametrize("settings", ["", HIDE])
+def test_a_dropped_paragraph_full_of_edits_is_still_reported(tmp_path, libreoffice, settings):
+    edited = para(run("Tenants return "), deleted("both"), inserted("all three"), run(" garage keys before "),
+                  deleted("noon"), inserted("ten"), run(" on the last day."))
+    whole = docx(tmp_path / "whole.docx", FEE + edited, settings=settings)
+    dropped = docx(tmp_path / "dropped.docx", FEE, settings=settings)
+    pdf = as_pdfs(libreoffice, tmp_path / "profile", tmp_path / "pdf", [dropped])[dropped]
+    result = checked(whole, pdf)
+    assert len(result.missing_text) == 1 and result.missing_text[0].startswith("Tenants return")
+    assert "text is missing" in result.problems
+
+
+@pytest.mark.parametrize("settings", ["", HIDE])
+def test_changes_in_a_header_that_is_not_printed(tmp_path, libreoffice, settings):
+    """A first-page header is stored but not used while "different first page" is off."""
+    document = docx(
+        tmp_path / "unused.docx", text("Body."), settings=settings,
+        sections=section('<w:headerReference w:type="first" r:id="rIdFirst"/>'),
+        headers={"rIdFirst": para(run("Harbour "), deleted("draft"), inserted("final"))},
+    )
+    result = checked(document, as_pdfs(libreoffice, tmp_path / "profile", tmp_path / "pdf", [document])[document])
+    assert result.tracked_changes == {"inserted": 1, "deleted": 1, "moved": 0, "formatting": 0, "shown": False}
+    assert not any("tracked changes" in w for w in result.warnings)
+
+
+def run_docpdf(capsys, *args):
+    code = cli.main(["--json", "--engine", "libreoffice", *map(str, args)])
+    return code, json.loads(capsys.readouterr().out)["results"]
+
+
+def test_strict_stops_on_changes_the_pdf_shows(tmp_path, libreoffice, capsys):
+    shown, hidden = docx(tmp_path / "shown.docx", FEE), docx(tmp_path / "hidden.docx", FEE, settings=HIDE)
+    code, results = run_docpdf(capsys, "--strict", shown)
+    assert code == cli.EXIT_CHECK
+    assert results[0]["warnings"] == [
+        "This document has tracked changes, and the PDF shows them: deleted text is struck through beside the new "
+        'text (for example "1,200 dollars"). For a clean copy, accept or reject the changes in the document, then '
+        "convert again."
+    ]
+    code, results = run_docpdf(capsys, "--strict", hidden)
+    assert code == cli.EXIT_OK
+    assert results[0]["notes"] == [
+        "This document has tracked changes, and its settings hide them: the PDF should read as if they were accepted."
+    ]
+
+
+def test_a_document_without_changes_says_nothing(tmp_path, libreoffice, capsys):
+    code, results = run_docpdf(capsys, "--strict", make_docx(tmp_path / "plain.docx", ["No edits here."]),
+                               make_rtf(tmp_path / "rich.rtf", "No edits here."))
+    assert code == cli.EXIT_OK
+    assert results[0]["tracked_changes"] == {"inserted": 0, "deleted": 0, "moved": 0, "formatting": 0, "shown": False}
+    assert results[0]["notes"] == []
+    assert results[1]["tracked_changes"] is None  # docpdf can't look inside .rtf and .doc
+
+
+def test_a_broken_settings_part_does_not_stop_the_checks(tmp_path):
+    from docpdf.content import read_content
+
+    info = read_content(docx(tmp_path / "broken.docx", FEE, settings="<w:open>"))
+    assert info.text_checked and info.changes.deleted == 1 and not info.changes.hidden
+
+
+def test_a_long_deleted_passage_is_cut_in_the_message(tmp_path, libreoffice):
+    document = docx(tmp_path / "long.docx", para(run("Kept. "), deleted("The tenant waters the garden " * 5)))
+    result = checked(document, as_pdfs(libreoffice, tmp_path / "profile", tmp_path / "pdf", [document])[document])
+    assert '(for example "The tenant waters the garden The tenant waters the garden...")' in result.warnings[0]

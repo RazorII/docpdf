@@ -1,12 +1,15 @@
 """What a document contains, and whether the PDF still has it.
 
-Three things the page-count and font checks can't see:
+Four things the page-count and font checks can't see:
 
 * Text. Every paragraph of visible text should be findable in the PDF's text.
   A converter that drops a text box, a header or a footer passes the other
   checks and loses words.
 * Images. The PDF should hold at least as many pictures as the document
   places. A missing logo or signature image doesn't change the page count.
+* Tracked changes. The PDF may show both the deleted and the new words
+  (tracked.py). The text is checked as LibreOffice prints it, and deleted
+  words that shouldn't be there are looked for in the PDF (evidence.py).
 * Layout. Images, text boxes, shapes, floating objects, columns and charts are
   where a converter is most likely to draw something in the wrong place. Their
   presence decides whether the pages are worth looking at.
@@ -16,17 +19,28 @@ from __future__ import annotations
 
 import posixpath
 import re
-import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
-W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+from .evidence import CUT, END, Printed, missing_text, normalise, shows
+from .tracked import (
+    DRAW,
+    GONE,
+    MC,
+    TEXT_NS,
+    W,
+    Changes,
+    docx_hides_changes,
+    odt_hides_changes,
+    settle_docx,
+    settle_odt,
+)
+
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
-MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
 WPS = "{http://schemas.microsoft.com/office/word/2010/wordprocessingShape}"
 V = "{urn:schemas-microsoft-com:vml}"
@@ -34,11 +48,15 @@ ASVG = "{http://schemas.microsoft.com/office/drawing/2016/SVG/main}"
 PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 CHART_URI = "http://schemas.openxmlformats.org/drawingml/2006/chart"
 
-TEXT_NS = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
-DRAW = "{urn:oasis:names:tc:opendocument:xmlns:drawing:1.0}"
+STYLE = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
 XLINK = "{http://www.w3.org/1999/xlink}"
 
-_TEXT_PARTS = re.compile(r"^word/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$")
+_TEXT_PARTS = re.compile(r"^word/(header|footer|footnotes|endnotes)\d*\.xml$")
+_MARGINS = ("header", "footer")
+_NOTES = ("footnotes", "endnotes")
+_NOTE_REFERENCES = (f"{W}footnoteReference", f"{W}endnoteReference")
+_PAINTED = re.compile(r"^word/(charts|diagrams)/[^/]+\.xml$")
+_DOCX_CHANGES = tuple(f"{W}{n}" for n in ("ins", "del", "moveFrom", "moveTo", "cellMerge"))
 RASTER = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp"}
 _VML_SHAPES = {f"{V}{t}" for t in ("shape", "rect", "roundrect", "oval", "line", "polyline", "arc", "curve")}
 
@@ -54,6 +72,8 @@ class ContentInfo:
     features: List[str] = field(default_factory=list)  # layout features found
     text_checked: bool = False
     images_checked: bool = False
+    notes: List[str] = field(default_factory=list)  # what couldn't be checked, and why
+    changes: Optional[Changes] = None  # tracked changes, or None when docpdf can't look
 
 
 @dataclass
@@ -61,39 +81,68 @@ class PdfContent:
     text: str  # normalised: letters and digits only
     images: int  # distinct image objects drawn
     image_pages: List[int]  # 1-based pages that draw an image
+    pages: int
 
 
-def read_content(path: Path) -> ContentInfo:
+def read_content(path: Path, pdf: Optional[PdfContent] = None) -> ContentInfo:
+    """What the document contains, and what became of its tracked changes in the PDF."""
     suffix = path.suffix.lower()
     try:
         if suffix in (".docx", ".docm", ".dotx", ".dotm"):
-            return _read_docx(path)
+            return _read_docx(path, pdf)
         if suffix == ".odt":
-            return _read_odt(path)
-    except (zipfile.BadZipFile, ET.ParseError, OSError, KeyError):
-        pass
+            return _read_odt(path, pdf)
+    except Exception:  # a document docpdf can't read is a gap in the checks, not a reason to stop
+        return ContentInfo(notes=[UNREADABLE])
     return ContentInfo()
 
 
-def _read_docx(path: Path) -> ContentInfo:
+UNREADABLE = "The text, pictures and tracked changes weren't checked: docpdf couldn't read this document."
+STRICT = (
+    "The text, pictures and tracked changes weren't checked: docpdf can't read this kind of .docx (Strict Open XML). "
+    "Saved as a normal Word document, it gets every check."
+)
+NO_MAIN_PART = (
+    "docpdf couldn't find this document's main text, so it only checked the headers, footers and notes, "
+    "and expected every one of them."
+)
+
+
+def _read_docx(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
     info = ContentInfo(text_checked=True, images_checked=True)
     features = set()
-    targets = set()
+    pictures = set()
     seen = set()
+    printed = Printed()
     with zipfile.ZipFile(path) as z:
-        names = z.namelist()
-        for part in sorted(n for n in names if _TEXT_PARTS.match(n)):
-            root = ET.fromstring(z.read(part))
+        main_part, kinds, settings = _parts(z)
+        roots = {part: ET.fromstring(z.read(part)) for part in kinds}
+        main = roots.get(main_part)
+        if main is None:
+            info.notes.append(NO_MAIN_PART)
+        elif main.tag != f"{W}document":
+            return ContentInfo(notes=[STRICT])
+        hidden = docx_hides_changes(settings)
+        noted = _note_references(main)
+        changes = {part: settle_docx(root, hidden) for part, root in roots.items()}
+        _drop_notes([root for part, root in roots.items() if kinds[part] in _NOTES], noted - _note_references(main))
+        info.changes = Changes(hidden=hidden) if main is not None else None
+        for part, root in roots.items():
+            _docx_words(root, part, printed, repeated=kinds[part] in _MARGINS)
+        printed.repeated += [normalise(" ".join(root.itertext())) for root in _painted(z)]
+        _find_printed_anyway(printed, pdf, info.changes)
+        for part, root in roots.items():
             rels = _rels(z, part)
+            margin = kinds[part] in _MARGINS
+            found = _paragraphs(root)
+            paragraphs = [segments for _, segments in found if segments]
+            for segments in paragraphs:
+                if tuple(segments) not in seen:
+                    seen.add(tuple(segments))
+                    info.paragraphs.append(segments)
             for el in _walk(root):
                 tag = el.tag
-                if tag == f"{W}p":
-                    segments = _paragraph_segments(el)
-                    key = tuple(segments)
-                    if segments and key not in seen:
-                        seen.add(key)
-                        info.paragraphs.append(segments)
-                elif tag == f"{A}blip" or tag == f"{V}imagedata":
+                if tag == f"{A}blip" or tag == f"{V}imagedata":
                     rid = el.get(f"{R}embed") if tag == f"{A}blip" else el.get(f"{R}id")
                     target = rels.get(rid or "")
                     if not target:
@@ -102,7 +151,7 @@ def _read_docx(path: Path) -> ContentInfo:
                     svg = tag == f"{A}blip" and el.find(f".//{ASVG}svgBlip") is not None
                     # SVG, EMF and WMF pictures become vector drawing, not image objects.
                     if not svg and posixpath.splitext(target)[1].lower() in RASTER:
-                        targets.add(target)
+                        pictures.add(target)
                 elif tag == f"{W}txbxContent":
                     features.add("text boxes")
                 elif tag == f"{WPS}wsp" and el.find(f".//{W}txbxContent") is None:
@@ -119,23 +168,99 @@ def _read_docx(path: Path) -> ContentInfo:
                         features.add("columns")
                 elif tag == f"{W}tbl":
                     features.add("tables")
-    info.images = len(targets)
+            if info.changes is not None and changes[part]:
+                seen_in_pdf: Optional[bool] = True
+                if margin:
+                    changed = [segments for p, segments in found if _is_changed(p)]
+                    seen_in_pdf = _changes_show(changed, paragraphs, pdf, printed.body(), expected=True)
+                info.changes.add(changes[part], seen_in_pdf)
+    info.images = len(pictures)
     info.features = sorted(features)
     return info
 
 
-def _read_odt(path: Path) -> ContentInfo:
+def _parts(z: zipfile.ZipFile) -> Tuple[str, Dict[str, str], Optional[ET.Element]]:
+    """The main part's name, the parts that hold text with their kind, and the settings.
+
+    They're found the way Word finds them, through the relationships. The usual names are only a convention.
+    """
+    names = set(z.namelist())
+    main_part = next((part for kind, part in _related(z, "") if kind == "officeDocument" and part in names), "")
+    if not main_part and "word/document.xml" in names:
+        main_part = "word/document.xml"
+    if not main_part:
+        found = {part: _TEXT_PARTS.match(part) for part in sorted(names)}
+        return "", {part: match.group(1) for part, match in found.items() if match}, None
+    kinds = {main_part: "document"}
+    settings = None
+    for kind, part in _related(z, main_part):
+        if part in names and kind in _MARGINS + _NOTES:
+            kinds[part] = kind
+        elif part in names and kind == "settings":
+            settings = _parse(z, part)
+    return main_part, kinds, settings
+
+
+def _painted(z: zipfile.ZipFile) -> List[ET.Element]:
+    """Charts and diagrams: their words are drawn into the page, and docpdf doesn't check them."""
+    roots = [_parse(z, part) for part in z.namelist() if _PAINTED.match(part)]
+    return [root for root in roots if root is not None]
+
+
+def _find_printed_anyway(printed: Printed, pdf: Optional[PdfContent], changes: Optional[Changes]) -> None:
+    """Deleted words that are in the PDF although the document hides them: warn, and expect them there."""
+    for mark in printed.shown_anyway(pdf.text) if pdf and pdf.text and changes is not None else []:
+        mark.set("printed", "1")
+        changes.keep(mark.text or "")
+
+
+def _is_changed(p: ET.Element) -> bool:
+    return any(el.tag in _DOCX_CHANGES or el.tag.endswith("Change") for el in p.iter())
+
+
+def _changes_show(changed, paragraphs, pdf: Optional[PdfContent], body: str, expected: bool) -> Optional[bool]:
+    """Whether the changes in a header or footer are in the PDF: by the words of the paragraphs that hold them.
+
+    Those can be too short to tell, a page number or one letter. Then the other paragraphs show whether the header is
+    there. None when neither settles it.
+    """
+    if pdf is None:
+        return True if expected else None
+    for group in (changed, paragraphs):
+        answer = shows(group, pdf.text, "" if expected else body)
+        if answer is not None:
+            return answer
+    return True if expected else None
+
+
+def _read_odt(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
     info = ContentInfo(text_checked=True, images_checked=True)
     features = set()
     targets = set()
     with zipfile.ZipFile(path) as z:
         root = ET.fromstring(z.read("content.xml"))
+        styles = _parse(z, "styles.xml")
+        hidden = odt_hides_changes(_parse(z, "settings.xml"))
+    info.changes = settle_odt(root, hidden)
+    # Headers and footers are in styles.xml. They're looked at for tracked changes only, not for missing text.
+    margins = [(margin, settle_odt(margin, hidden)) for margin in _odt_margins(styles)]
+    printed = Printed()
+    _odt_words(root, "content.xml", printed)
+    printed.full.append(printed.unbroken("content.xml"))
+    for number, (margin, _) in enumerate(margins):
+        _odt_words(margin, f"margin {number}", printed)
+        printed.repeated.append(printed.unbroken(f"margin {number}"))
+    for rows in (el for el in root.iter() if el.tag.endswith("}table-header-rows")):
+        printed.repeated.append(normalise("".join(_odt_text(rows))))
+    _find_printed_anyway(printed, pdf, info.changes)
+    for margin, found in margins:
+        if found:
+            every = _odt_paragraphs(margin)
+            changed = [[text] for el, text in _odt_lines(margin) if any(c.tag in _ODT_MARKS for c in el.iter())]
+            info.changes.add(found, _changes_show(changed, every, pdf, printed.body(), expected=False))
+    info.paragraphs = _odt_paragraphs(root)
     for el in root.iter():
-        if el.tag in (f"{TEXT_NS}p", f"{TEXT_NS}h"):
-            text = "".join(_odt_text(el))
-            if text.strip():
-                info.paragraphs.append([text])
-        elif el.tag == f"{DRAW}image":
+        if el.tag == f"{DRAW}image":
             href = el.get(f"{XLINK}href") or ""
             features.add("images")
             if posixpath.splitext(href)[1].lower() in RASTER:
@@ -149,14 +274,45 @@ def _read_odt(path: Path) -> ContentInfo:
     return info
 
 
+_ODT_MARKS = tuple(f"{TEXT_NS}{n}" for n in ("change", "change-start", "change-end"))
+
+
+def _odt_margins(styles):
+    kinds = [f"{STYLE}{kind}{use}" for kind in ("header", "footer") for use in ("", "-left", "-first")]
+    return [] if styles is None else [el for el in styles.iter() if el.tag in kinds]
+
+
+def _odt_lines(root) -> List[tuple]:
+    return [(el, "".join(_odt_text(el))) for el in root.iter() if el.tag in (f"{TEXT_NS}p", f"{TEXT_NS}h")]
+
+
+def _odt_paragraphs(root) -> List[List[str]]:
+    return [[text] for _, text in _odt_lines(root) if text.strip()]
+
+
 def _odt_text(el):
-    if el.text:
+    if el.text and (el.tag != GONE or el.get("printed")):
         yield el.text
     for child in el:
-        if child.tag != f"{DRAW}frame":  # a frame's paragraphs are listed on their own
+        # The paragraphs of a frame, a footnote and a deleted table are listed on their own.
+        if child.tag not in (f"{DRAW}frame", f"{TEXT_NS}note") and not child.tag.endswith("}table"):
             yield from _odt_text(child)
         if child.tail:
             yield child.tail
+
+
+def _odt_words(el, part: str, printed: Printed) -> None:
+    """The document's words in order, for evidence.py."""
+    if el.tag == GONE:
+        printed.drop(part, el)
+        return
+    apart = el.tag in (f"{DRAW}frame", f"{TEXT_NS}note")
+    printed.add(part, CUT if apart else "")
+    printed.add(part, normalise(el.text or ""))
+    for child in el:
+        _odt_words(child, part, printed)
+        printed.add(part, normalise(child.tail or ""))
+    printed.add(part, CUT if apart else END if el.tag in (f"{TEXT_NS}p", f"{TEXT_NS}h") else "")
 
 
 def _walk(el):
@@ -168,21 +324,97 @@ def _walk(el):
         yield from _walk(child)
 
 
-def _rels(z: zipfile.ZipFile, part: str) -> Dict[str, str]:
+def _parse(z: zipfile.ZipFile, part: str) -> Optional[ET.Element]:
+    """A part that only adds detail: a missing or broken one doesn't stop the checks."""
+    try:
+        return ET.fromstring(z.read(part))
+    except (KeyError, ET.ParseError):
+        return None
+
+
+def _note_references(root) -> set:
+    if root is None:
+        return set()
+    return {(el.tag, el.get(f"{W}id")) for el in root.iter() if el.tag in _NOTE_REFERENCES}
+
+
+def _drop_notes(roots: List[ET.Element], unreferenced: set) -> None:
+    """A note goes with its reference, when that sits in a deletion that isn't printed."""
+    for root in roots if unreferenced else []:
+        for note in root:
+            if (f"{note.tag}Reference", note.get(f"{W}id")) in unreferenced:
+                words = " ".join(el.text or "" for el in note.iter(f"{W}t"))
+                note[:] = []
+                ET.SubElement(note, GONE).text = words
+
+
+def _relationships(z: zipfile.ZipFile, part: str) -> List[Tuple[ET.Element, str]]:
+    """What a part points to inside the file, with the names the zip uses. "" is the package itself."""
     folder, name = posixpath.split(part)
-    rels_name = posixpath.join(folder, "_rels", name + ".rels")
-    if rels_name not in z.namelist():
-        return {}
-    out = {}
-    for rel in ET.fromstring(z.read(rels_name)).iter(f"{PKG_REL}Relationship"):
-        if rel.get("TargetMode") == "External":
-            continue
-        out[rel.get("Id")] = posixpath.normpath(posixpath.join(folder, rel.get("Target", "")))
-    return out
+    rels = _parse(z, posixpath.join(folder, "_rels", name + ".rels"))
+    found = [] if rels is None else [r for r in rels.iter(f"{PKG_REL}Relationship") if r.get("TargetMode") != "External"]
+    # A target starts at the part's own folder, or with a "/" at the top of the package.
+    return [(r, posixpath.normpath(posixpath.join("/", folder, r.get("Target", ""))).lstrip("/")) for r in found]
+
+
+def _related(z: zipfile.ZipFile, part: str) -> List[Tuple[str, str]]:
+    return [((rel.get("Type") or "").rpartition("/")[2], target) for rel, target in _relationships(z, part)]
+
+
+def _rels(z: zipfile.ZipFile, part: str) -> Dict[str, str]:
+    return {rel.get("Id") or "": target for rel, target in _relationships(z, part)}
 
 
 def _on(el) -> bool:
     return el is not None and el.get(f"{W}val", "true") not in ("0", "false", "off")
+
+
+def _paragraphs(root) -> List[Tuple[ET.Element, List[str]]]:
+    return [(el, _paragraph_segments(el)) for el in _walk(root) if el.tag == f"{W}p"]
+
+
+def _docx_words(root: ET.Element, part: str, printed: Printed, repeated: bool) -> None:
+    """The document's words in order, for evidence.py."""
+    fields: List[str] = []
+    full: List[str] = []
+
+    def walk(el: ET.Element, hidden: bool = False) -> None:
+        for child in el:
+            tag = child.tag
+            if tag in (f"{MC}Fallback", f"{W}pPr"):
+                continue
+            if tag == GONE:
+                printed.drop(part, child)
+            elif tag == f"{W}fldChar":
+                printed.add(part, CUT)
+                kind = child.get(f"{W}fldCharType")
+                if kind == "begin":
+                    fields.append("code")
+                elif kind == "separate" and fields:
+                    fields[-1] = "result"
+                elif kind == "end" and fields:
+                    fields.pop()
+            elif tag in (f"{W}t", f"{W}delText"):
+                words = normalise(child.text or "")
+                full.append(words)
+                printed.add(part, CUT if fields or (hidden and tag == f"{W}t") else words)
+            elif tag == f"{W}r":
+                rpr = child.find(f"{W}rPr")
+                walk(child, rpr is not None and _on(rpr.find(f"{W}vanish")))
+            elif tag == f"{W}tr" and child.find(f"{W}trPr/{W}tblHeader") is not None:
+                printed.repeated.append(normalise(" ".join(t.text or "" for t in child.iter(f"{W}t"))))
+                walk(child)
+            elif tag == f"{W}fldSimple":
+                full.append(normalise(" ".join(t.text or "" for t in child.iter(f"{W}t"))))
+                printed.add(part, CUT)
+            else:
+                apart = tag in (f"{W}drawing", f"{W}pict", f"{W}object", *_NOTE_REFERENCES)
+                printed.add(part, CUT if apart else "")
+                walk(child)
+                printed.add(part, CUT if apart else END if tag == f"{W}p" else "")
+
+    walk(root)
+    (printed.repeated if repeated else printed.full).append("".join(full))
 
 
 def _paragraph_segments(p) -> List[str]:
@@ -191,6 +423,7 @@ def _paragraph_segments(p) -> List[str]:
     Field results (page numbers, dates) are left out because the converter
     recomputes them, and splitting there keeps "Page 1 of 2" checkable as
     "Page" and "of". Text boxes inside the paragraph are their own paragraphs.
+    Deleted words still here are ones LibreOffice prints (tracked.py).
     """
     segments: List[str] = []
     current: List[str] = []
@@ -204,11 +437,13 @@ def _paragraph_segments(p) -> List[str]:
     def walk(el) -> None:
         for child in el:
             tag = child.tag
-            if tag in (f"{W}p", f"{MC}Fallback", f"{W}del", f"{W}moveFrom", f"{W}drawing", f"{W}pict"):
+            if tag in (f"{W}p", f"{MC}Fallback", f"{W}drawing", f"{W}pict"):
                 continue
             if tag == f"{W}fldSimple":
                 flush()
                 continue
+            if tag == GONE and child.get("printed") and not fields:
+                current.append(child.text or "")
             if tag == f"{W}r":
                 rpr = child.find(f"{W}rPr")
                 hidden = rpr is not None and (_on(rpr.find(f"{W}vanish")) or _on(rpr.find(f"{W}webHidden")))
@@ -223,7 +458,9 @@ def _paragraph_segments(p) -> List[str]:
                         elif kind == "end" and fields:
                             fields.pop()
                             flush()
-                    elif rc.tag == f"{W}t":
+                    elif rc.tag == GONE and rc.get("printed") and not fields:
+                        current.append(rc.text or "")
+                    elif rc.tag in (f"{W}t", f"{W}delText"):
                         if hidden or fields:
                             flush()
                         else:
@@ -236,40 +473,6 @@ def _paragraph_segments(p) -> List[str]:
     walk(p)
     flush()
     return [s for s in segments if len(normalise(s)) >= 3]
-
-
-def normalise(text: str) -> str:
-    """Letters and digits only, case-folded: survives hyphenation, ligatures, quotes and spacing."""
-    return "".join(ch for ch in unicodedata.normalize("NFKC", text).casefold() if ch.isalnum())
-
-
-def _chunks(norm: str, size: int = 30) -> List[str]:
-    if len(norm) <= size:
-        return [norm]
-    parts = [norm[i : i + size] for i in range(0, len(norm), size)]
-    if len(parts[-1]) < 10:
-        last = parts.pop()
-        parts[-1] += last
-    return parts
-
-
-def missing_text(paragraphs: List[List[str]], pdf_text: str) -> List[str]:
-    """Paragraphs whose text is mostly absent from the PDF, as short snippets.
-
-    Each paragraph is cut into 30-character pieces; it counts as missing when
-    fewer than half of them are found. That tolerates a stray extraction glitch
-    and still catches a dropped text box, header or footer.
-    """
-    missing = []
-    for segments in paragraphs:
-        chunks = [c for s in segments for c in _chunks(normalise(s))]
-        if not chunks:
-            continue
-        found = sum(1 for c in chunks if c in pdf_text)
-        if found * 2 < len(chunks):
-            snippet = re.sub(r"\s+", " ", " … ".join(segments)).strip()
-            missing.append(snippet if len(snippet) <= 60 else snippet[:57].rstrip() + "...")
-    return missing
 
 
 def read_pdf_content(path: Path) -> PdfContent:
@@ -307,4 +510,5 @@ def read_pdf_content(path: Path) -> PdfContent:
             texts.append("")
         if walk(page.get("/Resources"), set()):
             image_pages.append(number)
-    return PdfContent(text=normalise(" ".join(texts)), images=len(images), image_pages=image_pages)
+    text = normalise(" ".join(texts))
+    return PdfContent(text=text, images=len(images), image_pages=image_pages, pages=len(texts))

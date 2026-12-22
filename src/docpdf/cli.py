@@ -23,10 +23,13 @@ from .checks import (
     stand_ins,
     unexpected_fonts,
 )
-from .content import VISUAL_TRIGGERS, missing_text, read_content, read_pdf_content
+from .content import VISUAL_TRIGGERS, read_content, read_pdf_content
 from .engines import Engine, EngineError, all_engines, get_engine
+from .evidence import missing_text
+from .tracked import Changes
 
 SUPPORTED = (".docx", ".doc", ".rtf", ".odt")
+READABLE = (".docx", ".odt")  # the ones whose text docpdf can compare with the PDF
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -54,6 +57,7 @@ class Result:
     images_in_pdf: Optional[int] = None
     image_pages: List[int] = field(default_factory=list)
     layout: List[str] = field(default_factory=list)
+    tracked_changes: Optional[dict] = None  # counts, and whether the PDF shows them; None when docpdf can't look
     visual_check: dict = field(default_factory=lambda: {"suggested": False, "reasons": []})
     problems: List[str] = field(default_factory=list)  # one short name per warning, e.g. "fonts were swapped"
     warnings: List[str] = field(default_factory=list)
@@ -209,13 +213,15 @@ def _check(result: Result, src: Path, pdf: Path) -> None:
 
 
 def _check_content(result: Result, src: Path, pdf: Path) -> None:
-    content = read_content(src)
     try:
         in_pdf = read_pdf_content(pdf)
     except Exception as exc:  # pypdf raises many types for odd files
         result.notes.append(f"The text and image checks couldn't read the PDF ({exc}).")
-        content.text_checked = content.images_checked = False
         in_pdf = None
+    content = read_content(src, in_pdf)
+    result.notes += content.notes
+    if in_pdf is None:
+        content.text_checked = content.images_checked = False
     result.layout = content.features
 
     if in_pdf is not None:
@@ -245,12 +251,68 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
                 f"but the PDF has {in_pdf.images}. A picture may be missing."
             )
             result.problems.append("a picture is missing")
+    if content.changes is not None:
+        _report_changes(result, content.changes)
 
     reasons = list(result.problems)
     reasons += [f for f in content.features if f in VISUAL_TRIGGERS]
     if not content.text_checked:
-        reasons.append(f"docpdf can't look inside {src.suffix.lower()} files")
+        suffix = src.suffix.lower()
+        reasons.append(
+            "docpdf couldn't check this document's text"
+            if content.notes or suffix in READABLE
+            else f"docpdf can't look inside {suffix} files"
+        )
     result.visual_check = {"suggested": bool(reasons), "reasons": reasons}
+
+
+def _report_changes(result: Result, changes: Changes) -> None:
+    result.tracked_changes = {
+        "inserted": changes.inserted,
+        "deleted": changes.deleted,
+        "moved": changes.moved,
+        "formatting": changes.formatting,
+        "shown": True if changes.marked else None if changes.unsure else False,
+    }
+    if not changes:
+        return
+    if changes.marked:
+        how = (
+            "the PDF shows them: deleted text is struck through beside the new text "
+            f'(for example "{changes.struck}")'
+            if changes.struck
+            else "the PDF shows them in colour, with bars in the margin"
+        )
+        result.warnings.append(
+            f"This document has tracked changes, and {how}. For a clean copy, accept or reject the changes "
+            "in the document, then convert again."
+        )
+        result.problems.append("tracked changes are shown")
+    if changes.kept:
+        example = f' (for example "{changes.kept_text}")' if changes.kept_text else ""
+        opening = (
+            "This document hides its tracked changes, but the PDF still shows"
+            if changes.hidden
+            else "This document has tracked changes, and the PDF shows"
+        )
+        result.warnings.append(
+            f"{opening} some deleted text as normal text{example}. Accept or reject the changes in the document, "
+            "then convert again."
+        )
+        result.problems.append("deleted text is shown as normal text")
+    if changes.unsure and not changes.marked and not changes.kept:
+        result.warnings.append(
+            "This document has tracked changes in a header or footer, and docpdf can't tell whether the PDF shows "
+            "them. Look at the pages, or accept or reject the changes in the document, then convert again."
+        )
+        result.problems.append("tracked changes may be shown")
+    elif not changes.marked and not changes.kept:
+        result.notes.append(
+            "This document has tracked changes, and its settings hide them: the PDF should read as if they were "
+            "accepted."
+            if changes.hidden
+            else "This document has tracked changes, but nothing in the PDF shows them."
+        )
 
 
 def _pick_engine(name: str) -> Optional[Engine]:

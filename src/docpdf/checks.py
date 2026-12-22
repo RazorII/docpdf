@@ -33,13 +33,13 @@ OOXML_SUFFIXES = {".docx", ".docm", ".dotx", ".dotm"}
 
 # Parts of a .docx that can carry run fonts.
 _OOXML_FONT_PARTS = re.compile(
-    r"^word/(document|styles|numbering|fontTable|footnotes|endnotes|comments|header\d*|footer\d*)\.xml$"
+    r"^word/(document\d*|styles|numbering|fontTable|footnotes|endnotes|comments|header\d*|footer\d*)\.xml$"
 )
 _THEME_PART = re.compile(r"^word/theme/theme\d*\.xml$")
 # Parts whose fonts are set on actual text. Styles, numbering and the font
 # table also name fonts, often ones no text uses, so they count as requested
 # (never "swapped in") but don't rank as the fonts most likely missing.
-_OOXML_TEXT_PARTS = re.compile(r"^word/(document|footnotes|endnotes|header\d*|footer\d*)\.xml$")
+_OOXML_TEXT_PARTS = re.compile(r"^word/(document\d*|footnotes|endnotes|header\d*|footer\d*)\.xml$")
 _FONT_ATTRS = ("ascii", "hAnsi", "eastAsia", "cs")
 _THEME_ATTRS = ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme")
 
@@ -71,7 +71,7 @@ def read_source(path: Path) -> SourceInfo:
             return _read_odt(path)
         if suffix == ".rtf":
             return _read_rtf(path)
-    except (zipfile.BadZipFile, ET.ParseError, OSError, KeyError):
+    except Exception:  # a document docpdf can't read is a gap in the checks, not a reason to stop
         pass
     return SourceInfo()
 

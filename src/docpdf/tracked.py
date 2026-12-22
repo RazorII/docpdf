@@ -1,0 +1,422 @@
+"""Tracked changes: which ones a document holds, and what LibreOffice prints of them.
+
+LibreOffice prints a document the way its own setting shows it. Word's "No Markup" is stored in the file, and
+then the PDF reads as if every change were accepted. Otherwise the deleted words are in the PDF, struck through
+beside the new ones, and a contract shows both prices.
+
+settle_docx() and settle_odt() rewrite a part's XML so that it reads the way LibreOffice prints it. What that is
+comes from converting documents, not from a specification, and the tests convert one of each kind again:
+
+* Hidden: deleted and moved-away words are gone, with their pictures, text boxes and footnotes. Not always, so each
+  one leaves a GONE element with its words where it was, and evidence.py looks for those in the PDF.
+* Hidden, but still printed as ordinary words: a deletion that also carries a tracked change of its formatting.
+  Its pictures are gone.
+* Never marked, shown or hidden: words that the same person inserted and then deleted or moved away again (.docx),
+  and the unmarked words of a deleted table row or cell. They print as ordinary words.
+* A field prints without a stored result when LibreOffice works it out itself, such as a page number.
+* Shown, but nothing to see: changes to sections, tables, rows, cells and numbering, and to the formatting of a
+  paragraph mark. In an .odt also changes to paragraph settings.
+"""
+
+from __future__ import annotations
+
+import re
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from typing import Iterator, List, Optional
+
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+TEXT_NS = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+DRAW = "{urn:oasis:names:tc:opendocument:xmlns:drawing:1.0}"
+CONFIG = "{urn:oasis:names:tc:opendocument:xmlns:config:1.0}"
+LOEXT = "{urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0}"
+XML = "{http://www.w3.org/XML/1998/namespace}"
+
+GONE = "{docpdf}gone"  # words that were deleted, left out of the text; "printed" once the PDF turns out to have them
+
+_OFF = ("0", "false", "off")
+_ADDED = (f"{W}ins", f"{W}moveTo")
+_REMOVED = (f"{W}del", f"{W}moveFrom")
+_PROPERTIES = tuple(f"{W}{n}" for n in ("rPr", "tblPr", "tblPrEx", "tblGrid", "trPr", "tcPr", "sectPr"))
+_UNPRINTED = tuple(f"{W}{n}" for n in ("rPr", "fldChar", "instrText", "delInstrText", "lastRenderedPageBreak"))
+_OBJECTS = (f"{W}drawing", f"{W}pict", f"{W}object", f"{MC}AlternateContent")
+# The fields that print, and are marked when they're deleted or inserted, though the file stores no result for them
+_WORKED_OUT = (
+    "PAGE NUMPAGES PAGEREF REF STYLEREF AUTONUM IF MACROBUTTON DATE TIME CREATEDATE SAVEDATE PRINTDATE EDITTIME "
+    "AUTHOR LASTSAVEDBY TITLE SUBJECT KEYWORDS COMMENTS FILENAME NUMWORDS NUMCHARS REVNUM"
+).split()
+_PRINTS = "{docpdf}prints"  # put on the start of such a field
+_NOTE_REFS = (f"{W}footnoteReference", f"{W}endnoteReference")
+
+
+@dataclass
+class Changes:
+    """The tracked changes in a document or in one part of it."""
+
+    inserted: int = 0
+    deleted: int = 0
+    moved: int = 0
+    formatting: int = 0
+    hidden: bool = False  # the document's own setting
+    marked: bool = False  # the PDF shows some of them as changes
+    unsure: bool = False  # they're in a header or footer that may be in the PDF
+    struck: str = ""  # a deleted passage the PDF shows struck through
+    kept: bool = False  # deleted words the PDF shows as ordinary text
+    kept_text: str = ""  # ... and an example
+
+    def __bool__(self) -> bool:
+        return bool(self.inserted or self.deleted or self.moved or self.formatting)
+
+    def add(self, other: "Changes", printed: Optional[bool]) -> None:
+        """Add another part's changes. An unprinted part is counted, but nothing of it is in the PDF. None: not known."""
+        self.inserted += other.inserted
+        self.deleted += other.deleted
+        self.moved += other.moved
+        self.formatting += other.formatting
+        if printed is None:
+            self.unsure = self.unsure or other.marked or other.kept
+        elif printed:
+            self.marked = self.marked or other.marked
+            self.struck = self.struck or other.struck
+            self.kept = self.kept or other.kept
+            self.kept_text = self.kept_text or other.kept_text
+
+    def _strike(self, words: str) -> None:
+        self.struck = self.struck or _example(words)
+
+    def keep(self, words: str) -> None:
+        self.kept = True
+        self.kept_text = self.kept_text or _example(words)
+
+
+def _example(words: str) -> str:
+    words = re.sub(r"\s+", " ", words).strip()
+    if not any(ch.isalnum() for ch in words):
+        return ""
+    return words if len(words) <= 60 else words[:57].rstrip() + "..."
+
+
+# --- .docx
+
+
+def docx_hides_changes(settings: Optional[ET.Element]) -> bool:
+    """Either switch hides every change. The one for formatting alone hides nothing, and tracking may be on or off."""
+    view = settings.find(f"{W}revisionView") if settings is not None else None
+    return view is not None and any(view.get(f"{W}{name}", "1") in _OFF for name in ("markup", "insDel"))
+
+
+def settle_docx(root: ET.Element, hidden: bool) -> Changes:
+    """Count a part's tracked changes and leave in it only what LibreOffice prints."""
+    found = Changes(hidden=hidden)
+    _mark_fields(root)
+    moved_away = _count(root, None, found, hidden)
+    found.moved = max(found.moved, moved_away)
+    if hidden:
+        _drop_deleted(root, None, found)
+    return found
+
+
+def _mark_fields(root: ET.Element) -> None:
+    """Mark the starts of the fields LibreOffice works out. The code can be spread over several runs and changes."""
+    fields = []  # the ones open here, a field inside another last
+    for el in root.iter():
+        if el.tag == f"{W}fldChar":
+            kind = el.get(f"{W}fldCharType")
+            if kind == "begin":
+                fields.append((el, []))
+            elif kind == "end" and fields:
+                start, code = fields.pop()
+                if any(name in _WORKED_OUT for name in "".join(code).upper().split()[:1]):
+                    start.set(_PRINTS, "1")
+        elif el.tag in (f"{W}instrText", f"{W}delInstrText") and fields:
+            fields[-1][1].append(el.text or "")
+
+
+def _count(parent: ET.Element, author: Optional[str], found: Changes, hidden: bool) -> int:
+    """Count the changes below parent; author is who inserted the text around it. Returns the moves' starting ends."""
+    moved_away = 0
+    for el in parent:
+        tag = el.tag
+        if tag == f"{MC}Fallback":
+            continue
+        if tag == f"{W}pPr" or tag in _PROPERTIES:
+            _count_properties(parent, el, found, hidden)
+            continue
+        inside = author
+        if tag == f"{W}p":
+            before = (found.inserted, found.deleted)
+            moved_away += _count(el, None, found, hidden)
+            _count_paragraph_mark(el, before, found, hidden)
+            continue
+        if tag in (f"{W}tr", f"{W}tc") and _is_deleted(el):
+            runs = [r for r in _runs(el, unmarked=True) if _prints(r) or _has_field(r)]
+            words = "".join(_words(r, boxes=True) for r in runs)
+            if words.strip() or any(_has_field(r) for r in runs):
+                found.keep(words)
+        if tag in _ADDED:
+            inside = _author(el)
+            if tag == f"{W}ins":
+                found.inserted += 1
+            else:
+                found.moved += 1
+            if not hidden and any(_prints(r) or _has_field(r) for r in _runs(el, skip_removed_by=inside)):
+                found.marked = True
+        elif tag in _REMOVED:
+            if tag == f"{W}del":
+                found.deleted += 1
+            else:
+                moved_away += 1
+            runs = [] if hidden else list(_runs(el))
+            if author is not None and author == _author(el):
+                runs = [r for r in runs if not _vanishes(r)]
+                words = "".join(_words(r, boxes=True) for r in runs)
+                if words.strip() or any(_has_note(r) or _has_field(r) for r in runs):
+                    found.keep(words)
+                if any(_has_picture(r) for r in runs):  # a picture is marked even then
+                    found.marked = True
+            elif any(_prints(r, removed=True) or _has_field(r, removed=True) for r in runs):
+                found.marked = True
+                if tag == f"{W}del":
+                    found._strike("".join(_words(r, boxes=True) for r in runs))
+        moved_away += _count(el, inside, found, hidden)
+    return moved_away
+
+
+def _count_properties(owner: ET.Element, props: ET.Element, found: Changes, hidden: bool) -> None:
+    for el in props.iter():
+        name = el.tag[len(W):] if el.tag.startswith(W) else ""
+        if name == "ins" or name == "cellIns":
+            found.inserted += props.tag != f"{W}pPr" or el in props.iterfind(f"{W}numPr/{W}ins")
+        elif name in ("del", "cellDel"):
+            found.deleted += props.tag != f"{W}pPr"
+        elif name.endswith("Change") or name == "cellMerge":
+            found.formatting += 1
+            on_words = name == "rPrChange" and owner.tag == f"{W}r" and _prints(owner)
+            if not hidden and (on_words or name == "pPrChange"):
+                found.marked = True
+
+
+def _count_paragraph_mark(p: ET.Element, before: tuple, found: Changes, hidden: bool) -> None:
+    """A deleted or inserted paragraph end. Together with the paragraph's own words it's one change."""
+    for name, earlier in (("ins", before[0]), ("del", before[1])):
+        if p.find(f"{W}pPr/{W}rPr/{W}{name}") is None:
+            continue
+        if name == "ins":
+            found.inserted += found.inserted == earlier
+        else:
+            found.deleted += found.deleted == earlier
+        found.marked = found.marked or not hidden
+
+
+def _author(el: ET.Element) -> Optional[str]:
+    """Who made a change. Without a date LibreOffice doesn't take two changes as the same person's."""
+    return el.get(f"{W}author", "") if el.get(f"{W}date") else None
+
+
+def _is_deleted(row_or_cell: ET.Element) -> bool:
+    marks = (f"{W}trPr/{W}del", f"{W}tcPr/{W}cellDel")
+    return any(row_or_cell.find(mark) is not None for mark in marks)
+
+
+def _gone(words: str) -> List[ET.Element]:
+    if not words.strip():
+        return []
+    mark = ET.Element(GONE)
+    mark.text = words
+    return [mark]
+
+
+def _drop_deleted(parent: ET.Element, author: Optional[str], found: Changes) -> None:
+    """Take out what LibreOffice leaves out, and put a GONE element with the words in its place."""
+    children = []
+    for el in parent:
+        tag = el.tag
+        if tag not in _REMOVED:
+            if tag != f"{W}pPr" and tag not in _PROPERTIES:
+                _drop_deleted(el, None if tag == f"{W}p" else _author(el) if tag in _ADDED else author, found)
+            children.append(el)
+            continue
+        same = author is not None and author == _author(el)
+        left = []
+        for run in list(_runs(el)):
+            if _keep_run(run, same, moved=tag == f"{W}moveFrom"):
+                left.append(run)
+                _drop_deleted(run, None, found)
+                children.append(run)
+            else:
+                children += [child for child in run if child.tag == GONE]
+        words = "".join(_words(r, boxes=True) for r in left)
+        if words.strip() or any(_has_note(r) or _has_field(r) for r in left):
+            found.keep(words)
+    parent[:] = children
+
+
+def _keep_run(run: ET.Element, same: bool, moved: bool = False) -> bool:
+    """Reduce a hidden deleted run to what still prints. False when nothing does."""
+    whole = not _vanishes(run) if same else not moved and _format_changed(run)
+    children = []
+    for child in run:
+        if child.tag in _OBJECTS:
+            boxes = list(child.iter(f"{W}txbxContent"))
+            if boxes and not same:
+                for parent in list(child.iter()):
+                    if any(r.tag == f"{W}r" for r in parent):
+                        parent[:] = [
+                            kept
+                            for r in parent
+                            for kept in ([r] if r.tag != f"{W}r" or _format_changed(r) else _gone(_words(r, boxes=True)))
+                        ]
+                printed = any(b.find(f".//{W}r") is not None for b in boxes)
+            else:
+                printed = bool(boxes)
+            children += [child] if printed else _gone(_words(child, boxes=True) or _gone_words(child))
+        elif whole or child.tag == f"{W}rPr":
+            children.append(child)
+        else:
+            children += _gone(child.text or "") if child.tag in (f"{W}t", f"{W}delText") else []
+    run[:] = children
+    return any(child.tag not in (f"{W}rPr", GONE) for child in run)
+
+
+def _gone_words(el: ET.Element) -> str:
+    return "".join(mark.text or "" for mark in el.iter(GONE))
+
+
+def _runs(el: ET.Element, skip_removed_by: Optional[str] = None, unmarked: bool = False) -> Iterator[ET.Element]:
+    """The runs below el, but not those of a text box inside a run. unmarked: only those not marked as deleted."""
+    for child in el:
+        if child.tag == f"{W}r" or child.tag == f"{M}r":
+            yield child
+        elif child.tag != f"{MC}Fallback" and not (
+            child.tag in _REMOVED
+            and (unmarked or (skip_removed_by is not None and _author(child) == skip_removed_by))
+        ):
+            yield from _runs(child, skip_removed_by, unmarked)
+
+
+def _format_changed(run: ET.Element) -> bool:
+    return run.find(f"{W}rPr/{W}rPrChange") is not None
+
+
+def _has_note(run: ET.Element) -> bool:
+    return any(child.tag in _NOTE_REFS for child in run)
+
+
+def _has_field(run: ET.Element, removed: bool = False) -> bool:
+    """Whether a field starts here that LibreOffice works out. Hidden ones follow the same rule as hidden text."""
+    return any(child.get(_PRINTS) for child in run) and (removed or not _vanishes(run))
+
+
+def _has_picture(run: ET.Element) -> bool:
+    return any(c.tag in _OBJECTS and next(c.iter(f"{W}txbxContent"), None) is None for c in run)
+
+
+def _words(el: ET.Element, boxes: bool = False) -> str:
+    """A run's words. With boxes, also those in its text boxes, except the ones deleted there."""
+    words = ""
+    for child in el:
+        if child.tag in (f"{W}t", f"{W}delText"):
+            words += child.text or ""
+        elif boxes and child.tag not in (f"{MC}Fallback", *_REMOVED):
+            words += _words(child, boxes)
+    return words
+
+
+def _vanishes(run: ET.Element) -> bool:
+    vanish = run.find(f"{W}rPr/{W}vanish")
+    return vanish is not None and vanish.get(f"{W}val", "true") not in _OFF
+
+
+def _prints(run: ET.Element, removed: bool = False) -> bool:
+    """Whether a run can be seen. Hidden text can, once it's deleted or moved away: LibreOffice strikes it through."""
+    if run.tag == f"{M}r":
+        return True
+    if _vanishes(run) and not removed:
+        return False
+    return any(c.tag not in _UNPRINTED and (c.tag not in (f"{W}t", f"{W}delText") or c.text) for c in run)
+
+
+# --- .odt
+
+
+def odt_hides_changes(settings: Optional[ET.Element]) -> bool:
+    if settings is None:
+        return False
+    return any(
+        item.get(f"{CONFIG}name") == "ShowRedlineChanges" and (item.text or "").strip() == "false"
+        for item in settings.iter(f"{CONFIG}config-item")
+    )
+
+
+def settle_odt(root: ET.Element, hidden: bool) -> Changes:
+    """The same for one part of an .odt.
+
+    Deleted passages are stored apart from the text, with an empty mark where they were. Those that print go back
+    to their mark, and a GONE element takes the place of the rest.
+    """
+    found = Changes(hidden=hidden)
+    parents = {child: parent for parent in root.iter() for child in parent}
+    deletions = {}
+    for tracked in list(root.iter(f"{TEXT_NS}tracked-changes")):
+        for region in tracked.iter(f"{TEXT_NS}changed-region"):
+            deletion = region.find(f"{TEXT_NS}deletion")
+            formatted = region.find(f"{TEXT_NS}format-change") is not None
+            _count_region(region, deletion, formatted, found, hidden)
+            if deletion is not None:
+                key = region.get(f"{TEXT_NS}id") or region.get(f"{XML}id") or ""
+                prints = formatted or not hidden
+                deletions[key] = _inline(deletion, without_frames=hidden) if prints else _gone(_all_words(deletion))
+        parents[tracked].remove(tracked)
+    for mark in list(root.iter(f"{TEXT_NS}change")):
+        mark.extend(deletions.pop(mark.get(f"{TEXT_NS}change-id") or "", []))
+    return found
+
+
+def _count_region(region, deletion, formatted: bool, found: Changes, hidden: bool) -> None:
+    insertion = region.find(f"{TEXT_NS}insertion")
+    found.formatting += formatted or region.find(f"{TEXT_NS}UnknownChange") is not None
+    if deletion is not None:
+        words = " ".join(_line(p) for p in deletion if p.tag in (f"{TEXT_NS}p", f"{TEXT_NS}h"))
+        if next(deletion.iter(f"{LOEXT}move-id"), None) is not None:
+            found.moved += 1
+        else:
+            found.deleted += 1
+            if not hidden:
+                found._strike(words)
+        if hidden and formatted and (words.strip() or next(deletion.iter(f"{TEXT_NS}note"), None) is not None):
+            found.keep(words)
+    if insertion is not None and next(insertion.iter(f"{LOEXT}move-id"), None) is None:
+        found.inserted += 1
+    if not hidden and (formatted or deletion is not None or insertion is not None):
+        found.marked = True
+
+
+def _all_words(el: ET.Element) -> str:
+    """Everything in a deletion but who made it and when."""
+    inner = "" if el.tag.endswith("}change-info") else (el.text or "") + "".join(map(_all_words, el))
+    return inner + (el.tail or "")
+
+
+def _line(el: ET.Element) -> str:
+    """The words in the line itself, without those of notes and frames."""
+    inner = "" if el.tag == f"{TEXT_NS}note" or el.tag.startswith(DRAW) else (el.text or "") + "".join(map(_line, el))
+    return inner + (el.tail or "")
+
+
+def _inline(deletion: ET.Element, without_frames: bool) -> List[ET.Element]:
+    """A deletion's content as part of the line it was in. Paragraphs of notes, frames and tables stay their own."""
+
+    def settle(el: ET.Element) -> None:
+        for child in list(el):
+            if child.tag.startswith(DRAW):
+                if without_frames:
+                    el.remove(child)
+            elif child.tag != f"{TEXT_NS}note" and not child.tag.endswith("}table"):
+                settle(child)
+                if child.tag in (f"{TEXT_NS}p", f"{TEXT_NS}h"):
+                    child.tag, child.tail = f"{TEXT_NS}span", " "
+
+    settle(deletion)
+    return [child for child in deletion if not child.tag.endswith("}change-info")]
