@@ -1,6 +1,6 @@
 """The plugin's permission rules: only the docpdf commands the skill runs on its own, in both forms it writes them.
 
-The skill runs ``docpdf`` when it's on PATH and ``~/.local/bin/docpdf`` when it isn't (right after a first
+The skill runs ``docpdf`` when it's on PATH and ``~/.local/bin/docpdf`` when it isn't (right after an
 install); a Bash rule matches the command as written, so each form needs its own rule. Every docpdf command the
 skill names is decided here, with its reason: RUNS_ALONE are the commands Claude may run without asking, which the
 plugin README's ``## Permissions`` allows in both forms; STAYS_ON_ASK are the ones no rule in the plugin allows. No
@@ -24,8 +24,7 @@ RUNS_ALONE = {
     "--json": "the job itself: writes a PDF next to each document, or into the folder given with -o, and never "
               "replaces one without --overwrite",
 }
-# The commands the skill names that stay on ask, so no rule in the plugin allows them. (Installing docpdf or
-# LibreOffice isn't a docpdf command, so no docpdf rule can allow it.)
+# The commands the skill names that stay on ask, so no rule in the plugin allows them.
 STAYS_ON_ASK: dict[str, str] = {}
 RULE = re.compile(r"Bash\(([^()\n]*)\)")
 BARE_BASH = re.compile(r"[\"'`]Bash[\"'`]")
@@ -105,7 +104,7 @@ def test_the_permissions_section_says_what_the_rules_allow():
     body = section.group(1)
     assert set(RULE.findall(body)) == narrow_rules(RUNS_ALONE), "the rules are in the Permissions section"
     assert "`--overwrite`" in body and "`-o`" in body
-    assert "stays on ask" in body and "installs docpdf or LibreOffice" in body
+    assert "stays on ask" in body and "Every other command stays on ask" in body
 
 
 # --- the rules catch what they're for

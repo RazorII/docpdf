@@ -28,7 +28,7 @@ CI runs the tests on macOS, Windows and Linux. GitHub holds the first run for ev
 
 Once CI passes and I've reviewed it, I merge your pull request with a merge commit, so your commits land exactly as you pushed them, under your name. If something needs changing, I'll ask in the pull request rather than edit your branch.
 
-A release follows separately: the plugin installs a tagged version, so a merged change reaches users with the next release.
+A merged change reaches users with the next release, which the maintainer cuts separately. Every release attaches the wheel `docpdf-X.Y.Z-py3-none-any.whl`, built from the tagged commit. The build backend is pinned exactly (`hatchling==1.33.0` in `pyproject.toml`), so on macOS one commit always builds the same wheel, byte for byte. The release script attaches that build, once CI is green for the commit and has built the same wheel on GitHub's own Mac.
 
 ## License
 

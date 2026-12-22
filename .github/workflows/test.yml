@@ -38,19 +38,19 @@ jobs:
       - name: Tests
         run: python -m pytest -v
 
-  # The skill's install lines for each system, run as written against 0.1.8's published wheel (the lines'
-  # own release doesn't exist until they're released): shasum on macOS and Linux, certutil on Windows.
-  install-lines:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  # The wheel this commit builds, made as provenance.yml rebuilds it from a release's tag. Its SHA-256 goes into an
+  # annotation, which scripts/release.sh reads: it won't publish a wheel that GitHub's Mac doesn't build too.
+  wheel:
+    runs-on: macos-15
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
       run:
         shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,16 +58,27 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: "0.13.5"
-      - name: The skill's uv line installs a checked wheel, and refuses a wrong one
-        run: uv run --no-project python tools/try_install_lines.py --as 0.1.8 1b0ab20b6e0ea4acb91ac648ab8b631017520ce6ab2806918ee9ba31e901d595
+          enable-cache: false
+      - name: Build the wheel, as scripts/release.sh does
+        run: python3 tools/build_wheel.py --out "$RUNNER_TEMP/rebuilt"
+      - name: Say its SHA-256
+        run: |
+          cd "$RUNNER_TEMP/rebuilt"
+          wheel="$(ls -A)"
+          [[ "$wheel" =~ ^docpdf-[0-9.]+-py3-none-any\.whl$ ]] || { echo "::error::the build left ${wheel:-nothing}, not one wheel"; exit 1; }
+          sha="$(shasum -a 256 "$wheel" | cut -d ' ' -f 1)"
+          # For a pull request that's the merge GitHub made for the run, not the branch's own commit.
+          commit="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
+          echo "::notice title=wheel::commit $commit builds $wheel sha256:$sha"
 
-  # One check that says every test job above passed: the one to read before a pull request is merged.
+  # One check that says every job above passed: the one to read before a pull request is merged.
   ci-ok:
     if: always()
-    needs: [test, install-lines]
+    needs: [test, wheel]
     runs-on: ubuntu-latest
     steps:
-      - name: Every test job passed
+      - name: Every job passed
         run: |
-          echo "test jobs: ${{ needs.test.result }}; install lines: ${{ needs.install-lines.result }}"
-          [ "${{ needs.test.result }}" = success ] && [ "${{ needs.install-lines.result }}" = success ]
+          echo "test jobs: ${{ needs.test.result }}, wheel: ${{ needs.wheel.result }}"
+          [ "${{ needs.test.result }}" = success ]
+          [ "${{ needs.wheel.result }}" = success ]

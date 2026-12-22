@@ -53,7 +53,7 @@ or with pipx:
 pipx install https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl
 ```
 
-The wheel is attached to the [v0.1.9 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.9), which can't change once it's published. Its SHA-256 is on the release page and in the [plugin's skill](claude-plugin/skills/docpdf/SKILL.md), which checks every download against it before installing. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.1.9-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
+The wheel is attached to the [v0.1.9 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.9), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.1.9-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
 
 LibreOffice:
 
@@ -110,7 +110,7 @@ claude plugin marketplace add RazorII/claude-plugins
 claude plugin install docpdf@razorii
 ```
 
-The plugin installs docpdf for you on first use if it isn't there yet, pinned to the release the plugin belongs to, and replaces an older copy. What the plugin runs and downloads is listed in [claude-plugin/README.md](claude-plugin/README.md).
+Install docpdf and LibreOffice first, as in [Install](#install): the plugin installs neither, and if one is missing, Claude points you back there. What the plugin runs is listed in [claude-plugin/README.md](claude-plugin/README.md).
 
 Claude Code doesn't update plugins from this marketplace on its own until you let it: in `/plugin`, open **Marketplaces**, pick **razorii** and choose **Enable auto-update**. Without that, update by hand with `claude plugin update docpdf@razorii`.
 

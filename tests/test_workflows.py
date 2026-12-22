@@ -1,13 +1,13 @@
-"""The workflows: install-smoke.yml installs a release the way the skill does, and safely; test.yml tries the
-skill's install lines on every system; provenance.yml rebuilds a published release's wheel and attests it.
+"""The workflows: install-smoke.yml installs a release the way the README says, and safely; test.yml runs the
+suite on every system; provenance.yml rebuilds a published release's wheel and attests it.
 
-* install-smoke is started by hand only, with a read-only token, no stored secrets and a checkout that keeps no
-  credentials.
+* install-smoke is started by hand only, with a read-only token, no stored secrets and no checkout.
 * Every action in every workflow is pinned to a 40-hex commit SHA, with its tag in a comment.
 * No run script in install-smoke holds a ``${{ ... }}`` expression: the tag reaches the shell only through an
   environment variable.
-* install-smoke runs the skill's own lines as written on all three systems; test.yml runs them against an
-  earlier published wheel (``--as``), with a read-only token, and ci-ok waits for that job too.
+* install-smoke checks the wheel against the SHA-256 the release lists, installs it by its address and checks the
+  version, on all three systems. The tests run those two steps with stand-in commands.
+* test.yml also builds the wheel on macOS and says its SHA-256, which scripts/release.sh compares with its own.
 * provenance runs only when a release is published. Its rebuild job, on macOS like the release build (whose zlib
   compresses the wheel) and with a read-only token, builds the wheel the way scripts/release.sh does with Python
   3.12, logs that Python and its zlib, and fails unless it is the released wheel byte for byte; only then does the
@@ -16,7 +16,11 @@ skill's install lines on every system; provenance.yml rebuilds a published relea
 """
 from __future__ import annotations
 
+import hashlib
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -54,7 +58,7 @@ def test_started_by_hand_read_only_and_no_secrets():
     assert re.search(r"^on:\n  workflow_dispatch:", text, re.M)
     assert "pull_request_target" not in text and "secrets." not in text
     assert re.search(r"^permissions:\n  contents: read\n", text, re.M)
-    assert "persist-credentials: false" in text
+    assert "actions/checkout" not in text, "it installs what the release ships, nothing from the repository"
 
 
 @pytest.mark.parametrize("workflow", [SMOKE, TEST, PROVENANCE], ids=["install-smoke", "test", "provenance"])
@@ -74,24 +78,84 @@ def test_no_run_script_holds_an_expression(workflow: Path):
         assert "${{" not in s, s
 
 
-def test_it_runs_the_skills_own_lines_everywhere():
+def test_install_smoke_installs_the_checked_release_wheel_everywhere():
     text = SMOKE.read_text(encoding="utf-8")
-    assert "os: [ubuntu-latest, macos-latest, windows-latest]" in text
-    assert "shell: bash" in text
-    assert "python tools/try_install_lines.py\n" in text, "install-smoke runs the skill's lines as written, no --as"
-    ci = TEST.read_text(encoding="utf-8")
-    assert "tools/try_install_lines.py --as " in ci and "needs: [test, install-lines]" in ci
+    assert "os: [ubuntu-latest, macos-latest, windows-latest]" in text and "shell: bash" in text
+    order = [text.index(s) for s in ('^v[0-9]+\\.[0-9]+\\.[0-9]+$', "releases/tags/$TAG", "| .digest", "curl -fsSL",
+                                     "sha256sum -c -", 'uv tool install "$WHEEL_URL"', "docpdf ${TAG#v}")]
+    assert order == sorted(order), "the tag, the release's digest, the download, its check, the install, the version"
 
 
-def test_the_install_lines_job_runs_everywhere_with_a_read_only_token():
+def test_one_check_waits_for_every_test_job():
     ci = TEST.read_text(encoding="utf-8")
-    job = re.search(r"^  install-lines:\n(.*?)(?=^  \S)", ci, re.M | re.S)
-    assert job, "test.yml has no install-lines job"
-    body = job.group(1)
-    assert "os: [ubuntu-latest, macos-latest, windows-latest]" in body and "shell: bash" in body
-    assert re.search(r"^    permissions:\n      contents: read\n", body, re.M)
-    assert "persist-credentials: false" in body
-    assert re.search(r"--as \d+\.\d+\.\d+ [0-9a-f]{64}\b", body), "--as names a published version and its SHA-256"
+    jobs = re.findall(r"^  (\w[\w-]*):\n", ci.split("\njobs:\n", 1)[1], re.M)
+    assert jobs == ["test", "wheel", "ci-ok"]
+    ok = _job(ci, "ci-ok")
+    assert "if: always()" in ok and "needs: [test, wheel]" in ok
+    for job in ("test", "wheel"):
+        assert f'          [ "${{{{ needs.{job}.result }}}}" = success ]\n' in ok
+
+
+def test_ci_builds_the_wheel_as_provenance_does():
+    """scripts/release.sh compares this job's SHA-256 with its own before it tags."""
+    wheel, rebuild = _job(TEST.read_text(encoding="utf-8"), "wheel"), _job(PROVENANCE.read_text(encoding="utf-8"), "rebuild")
+    for line in ("    runs-on: macos-15\n", '      UV_PYTHON: "3.12"\n', '          version: "0.13.5"\n',
+                 "          enable-cache: false\n", "          persist-credentials: false\n",
+                 '        run: python3 tools/build_wheel.py --out "$RUNNER_TEMP/rebuilt"\n'):
+        assert line in wheel and line in rebuild, line
+    assert USES.findall(wheel) == USES.findall(rebuild)
+
+
+posix = pytest.mark.skipif(sys.platform == "win32", reason="the workflow's shell steps are run with stand-in commands")
+
+
+def _step(workflow: Path, holds: str) -> str:
+    (script,) = [s for s in run_scripts(workflow.read_text(encoding="utf-8")) if holds in s]
+    return script
+
+
+def _run_step(tmp_path: Path, script: str, **commands: str) -> subprocess.CompletedProcess:
+    """Run a step as GitHub does, bash -eo pipefail, with stand-ins for the commands that reach the network."""
+    stand_ins = tmp_path / "bin"
+    stand_ins.mkdir()
+    for name, body in commands.items():
+        (stand_ins / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        (stand_ins / name).chmod(0o755)
+    env = dict(os.environ, PATH=f"{stand_ins}{os.pathsep}{os.environ['PATH']}", RUNNER_TEMP=str(tmp_path),
+               GITHUB_ENV=str(tmp_path / "env"), GITHUB_REPOSITORY="RazorII/docpdf", GITHUB_WORKSPACE=str(tmp_path),
+               TAG="v0.2.0", WHEEL_URL="https://example.com/a.whl")
+    return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], cwd=tmp_path, env=env,
+                          capture_output=True, text=True, timeout=60)
+
+
+@posix
+@pytest.mark.parametrize("shipped, passes", [("the wheel", True), ("another file", False)])
+def test_install_smoke_stops_at_a_download_with_another_sha256(tmp_path: Path, shipped: str, passes: bool):
+    listed = hashlib.sha256(b"the wheel").hexdigest()
+    done = _run_step(tmp_path, _step(SMOKE, "curl -fsSL"), gh=f"echo sha256:{listed}",
+                     curl=f'while [ "$1" != -o ]; do shift; done; printf %s "{shipped}" > "$2"')
+    assert (done.returncode == 0) is passes, done.stderr
+    assert (tmp_path / "env").exists() is passes, "nothing is installed after a mismatch"
+
+
+@posix
+@pytest.mark.parametrize("says, passes", [("docpdf 0.2.0", True), ("docpdf 0.1.9", False), ("", False)])
+def test_install_smoke_stops_at_another_version(tmp_path: Path, says: str, passes: bool):
+    done = _run_step(tmp_path, _step(SMOKE, "uv tool install"), docpdf=f"echo {says}",
+                     uv=f'[ "$2" = dir ] && echo "{tmp_path / "bin"}" || true')
+    assert (done.returncode == 0) is passes, done.stderr
+
+
+@posix
+def test_the_wheel_job_says_what_it_built(tmp_path: Path):
+    (tmp_path / "rebuilt").mkdir()
+    (tmp_path / "rebuilt" / "docpdf-0.2.0-py3-none-any.whl").write_bytes(b"the wheel")
+    done = _run_step(tmp_path, _step(TEST, "::notice"), git="echo c0ffee",
+                     shasum='exec python3 -c "import hashlib, sys; '
+                            "print(hashlib.sha256(open(sys.argv[-1], 'rb').read()).hexdigest() + '  x')\" \"$@\"")
+    assert done.returncode == 0, done.stderr
+    sha = hashlib.sha256(b"the wheel").hexdigest()
+    assert done.stdout == f"::notice title=wheel::commit c0ffee builds docpdf-0.2.0-py3-none-any.whl sha256:{sha}\n"
 
 
 def _job(text: str, name: str) -> str:
@@ -121,8 +185,8 @@ def test_provenance_attests_only_the_wheel_release_sh_builds():
     text = PROVENANCE.read_text(encoding="utf-8")
     rebuild, attest = _job(text, "rebuild"), _job(text, "attest")
     release = (ROOT / "scripts" / "release.sh").read_text(encoding="utf-8")
-    assert "tools/pin_wheel.py --check --out " in release, "release.sh builds the wheel with pin_wheel.py"
-    assert 'python3 tools/pin_wheel.py --check --out "$RUNNER_TEMP/rebuilt"' in rebuild, "the same build"
+    assert "tools/build_wheel.py --out " in release, "release.sh builds the wheel with build_wheel.py"
+    assert 'python3 tools/build_wheel.py --out "$RUNNER_TEMP/rebuilt"' in rebuild, "the same build"
     assert 'releases/download/$TAG/$wheel"' in rebuild
     assert '[ "$rebuilt" = "$released" ] ||' in rebuild, "a mismatch fails the job"
     assert rebuild.index("zlib.ZLIB_RUNTIME_VERSION") < rebuild.index('[ "$rebuilt" = "$released" ]'), \

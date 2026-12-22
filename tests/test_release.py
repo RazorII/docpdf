@@ -1,29 +1,24 @@
-"""The command, the plugin and the skill carry one version, and a release can only go out whole.
+"""The command and the plugin carry one version, and a release can only go out whole.
 
-Claude Code only hands out a new copy of a plugin when its version changes, and the skill upgrades the command
-when it's older than the version the skill names. So they move together on every release: plugin.json's
-``version``, the skill's "docpdf X or newer" and "older than X", and the wheel its install lines name all equal
-``docpdf.__version__``. Every install in the skill and the plugin README is the wheel attached to this version's
-GitHub release, never a source archive or a git URL, and every line that installs docpdf with uv, pipx or pip
-downloads the wheel, checks it, and only then installs it (a bad download is deleted and the command fails): with
-``shasum -a 256 -c -`` on macOS and Linux, and with Windows' own ``certutil`` on Windows, whose Git Bash has no
-shasum. The skill and the plugin README pin the wheel by one SHA-256; the root README, which the
-wheel's metadata embeds, carries no hash. Whether the pin is the wheel this commit builds is scripts/release.sh's
-gate (tools/pin_wheel.py --check), not a unit test's. pyproject.toml pins the build backend exactly (so one
-commit builds one wheel, byte for byte) and caps every runtime dependency below a major it hasn't been tested on.
+Claude Code only hands out a new copy of a plugin when its version changes, so plugin.json's ``version`` always
+equals ``docpdf.__version__``. The plugin doesn't install docpdf: the skill and its README name the oldest docpdf the
+skill works with, one number that may trail the release and never leads it. The root README installs the wheel
+attached to this version's GitHub release, never a source archive or a git URL; it carries no hash, because the
+wheel's metadata embeds it. pyproject.toml pins the build backend exactly (so on macOS one commit builds one wheel,
+byte for byte) and caps every runtime dependency below a major it hasn't been tested on.
 
 The rest checks the release machinery itself, never against GitHub: ``scripts/release.sh`` runs against a fake
-``git``, ``gh``, ``tools/pin_wheel.py``, test suite and release scan in a temporary repo. Without a RELEASE_SCAN
+``git``, ``gh``, ``tools/build_wheel.py``, test suite and release scan in a temporary repo. Without a RELEASE_SCAN
 command it can find (unset, empty, more than one line, no command, not found) it runs nothing at all; a relative
 command is taken from where the script starts. It refuses to tag on every gate: a version that isn't X.Y.Z or isn't ``__version__``, a failing tests/test_release.py, a dirty tree, a checkout
 that isn't on main, an unset git identity, any author, committer or config name or email other than RazorII's
 noreply identity on the commits GitHub's main doesn't have yet (all commits when there is no main; a failure to
 ask GitHub stops instead of counting as "no main"), a main this checkout lacks, a skipped or failed test anywhere
-in the suite, immutable releases off (a 404 or ``enabled: false``), a gh failure reported as itself, a failed
-``pin_wheel.py --check``, a wheel of another name, a skill or plugin README that pins anything but the built
-wheel, a failed release scan (which gets the very wheel that is uploaded), a tag elsewhere or a lightweight one, and a tagger other than RazorII's noreply identity; after the tag, a
+in the suite, immutable releases off (a 404 or ``enabled: false``), a gh failure reported as itself, a commit
+GitHub doesn't have or whose ci-ok, tests or wheel there are missing, running or red (or not all listed), a failed ``build_wheel.py``, a wheel of
+another name, a wheel that GitHub's Mac doesn't build too, a failed release scan (which gets the very wheel that is uploaded), a tag elsewhere or a lightweight one, and a tagger other than RazorII's noreply identity; after the tag, a
 failed push, a tag that didn't reach GitHub, more than one release for the tag, a draft that holds anything but
-the wheel at its pinned digest (left by an earlier run, or uploaded wrong), and a published release that isn't
+the wheel at its digest (left by an earlier run, or uploaded wrong), and a published release that isn't
 immutable or doesn't hold the wheel. The release goes out in GitHub's order for immutable releases (draft,
 upload, check the digest, publish, check again), and a rerun accepts its own annotated tag at HEAD and resumes
 from a draft without the wheel, a draft with it, or a published release. Those runs need bash, so they skip on
@@ -56,20 +51,11 @@ SLUG = "RazorII/docpdf"
 NOREPLY = "1577315+RazorII@users.noreply.github.com"
 WHEEL_URL = re.compile(r"https://github\.com/RazorII/docpdf/releases/download/v(\d+\.\d+\.\d+)/"
                        r"docpdf-(\d+\.\d+\.\d+)-py3-none-any\.whl")
-WHEEL_SHA = re.compile(r'echo "([0-9a-f]{64})  \$HOME/\.local/bin/(docpdf-\d+\.\d+\.\d+-py3-none-any\.whl)" '
-                       r'\| shasum -a 256 -c -')
-# Windows: Git Bash has no shasum (gdocout's install-smoke, 2026-11-29), so the check there is Windows' own certutil.
-WIN_SHA = re.compile(r'\[ "\$\(certutil -hashfile ~/\.local/bin/(docpdf-\d+\.\d+\.\d+-py3-none-any\.whl) SHA256 \| '
-                     r"sed -n 2p \| tr -d ' \\r'\)\" = \"([0-9a-f]{64})\" \]")
 HEX64 = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 # A source archive (GitHub's /archive/ URLs, served from codeload) or a git install: neither is the checked wheel.
 NOT_THE_WHEEL = re.compile(r"github\.com/[^/\s]+/[^/\s]+/archive/|codeload\.github\.com|git\+https?://|"
                            r"github\.com/RazorII/docpdf(?:\.git)?@")
 INSTALLS = re.compile(r"\b(?:uv tool install|pipx install|pip install)\b")
-# The three ways the skill installs the wheel, in the order it prefers them: on macOS and Linux, then on Windows
-# (where Python's command is python, not python3).
-INSTALLERS = ("uv tool install --force", "pipx install --force", "python3 -m pip install --user")
-WIN_INSTALLERS = ("uv tool install --force", "pipx install --force", "python -m pip install --user")
 
 
 # --- one version everywhere
@@ -79,15 +65,21 @@ def test_plugin_version_matches_package():
     assert manifest["version"] == __version__
 
 
-def test_skill_names_the_current_version():
-    skill = SKILL.read_text(encoding="utf-8")
-    named = set(re.findall(r"docpdf (\d+\.\d+\.\d+) or newer", skill)) | set(
-        re.findall(r"older than (\d+\.\d+\.\d+)", skill)
-    )
-    assert named == {__version__}, named
+def _version(text: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in text.split("."))
 
 
-# --- every install is this release's wheel, checked before it is installed
+def test_the_skill_and_the_plugin_readme_name_one_minimum_version():
+    """The oldest docpdf the skill works with: raised only when the skill needs a newer one, and never past this
+    release, which would send people to a version that isn't out."""
+    skill, plugin = SKILL.read_text(encoding="utf-8"), PLUGIN_README.read_text(encoding="utf-8")
+    named = set(re.findall(r"docpdf (\d+\.\d+\.\d+) or newer", skill + plugin)) | set(
+        re.findall(r"older than (\d+\.\d+\.\d+)", skill))
+    assert "or newer" in plugin and len(named) == 1, named
+    assert _version(named.pop()) <= _version(__version__)
+
+
+# --- the install the README gives is this release's wheel
 
 def _wheel() -> str:
     return f"docpdf-{__version__}-py3-none-any.whl"
@@ -97,48 +89,10 @@ def _wheel_url() -> str:
     return f"https://github.com/{SLUG}/releases/download/v{__version__}/{_wheel()}"
 
 
-def _local() -> str:
-    return f"~/.local/bin/{_wheel()}"             # it keeps its wheel file name, which the installers read
-
-
-def _pins(text: str) -> set[str]:
-    """The SHA-256s on the lines that name this version's wheel."""
-    return {h for line in text.splitlines() if _wheel() in line for h in HEX64.findall(line)}
-
-
-def _install_lines(text: str) -> list[str]:
-    return [line for line in text.splitlines() if _wheel_url() in line]
-
-
-@pytest.mark.parametrize("doc", [SKILL, PLUGIN_README], ids=["SKILL", "plugin-README"])
-def test_every_install_line_is_this_releases_wheel(doc: Path):
-    text = doc.read_text(encoding="utf-8")
-    assert set(WHEEL_URL.findall(text)) == {(__version__, __version__)}, f"{doc.name}: {WHEEL_URL.findall(text)}"
-    assert "git+" not in text, f"{doc.name}: a git+ install needs git, which a Mac without the developer tools lacks"
-    assert not NOT_THE_WHEEL.search(text), f"{doc.name}: an install from a source archive or the git way"
-    runs = [line for line in text.splitlines() if INSTALLS.search(line) and "docpdf" in line]
-    assert runs, f"{doc.name} has no install line"
-    for line in runs:
-        assert _wheel_url() in line and ("shasum -a 256 -c -" in line or WIN_SHA.search(line)), \
-            f"{doc.name}: an unchecked install: {line}"
-
-
-def test_one_wheel_pin_in_skill_and_plugin_readme():
-    skill, plugin, readme = (p.read_text(encoding="utf-8") for p in (SKILL, PLUGIN_README, README))
-    pins = _pins(skill)
-    assert len(pins) == 1 and _pins(plugin) == pins, (pins, _pins(plugin))
-    assert {name for _sha, name in WHEEL_SHA.findall(skill)} == {_wheel()}
-    assert {sha for sha, _name in WHEEL_SHA.findall(skill)} == pins
-    assert {sha for sha, _name in WHEEL_SHA.findall(plugin)} == pins
-    assert {name for name, _sha in WIN_SHA.findall(skill)} == {_wheel()}
-    assert {sha for _name, sha in WIN_SHA.findall(skill)} == pins
-    # The wheel's metadata embeds the root README, so it can never hold the wheel's own hash.
-    assert not HEX64.search(readme), "the root README carries a SHA-256"
-
-
 def test_the_root_readme_installs_this_releases_wheel_by_its_address():
     """The root README's install lines are this release's wheel, never git: the hash isn't there (the wheel's
-    metadata embeds the README), so it points to the release page and the skill for it."""
+    metadata embeds the README, so it can never hold the wheel's own hash), so it points to the release page."""
+    assert not HEX64.search(README.read_text(encoding="utf-8")), "the root README carries a SHA-256"
     readme = README.read_text(encoding="utf-8")
     assert "git+" not in readme, "a git+ install needs git, which a Mac without the developer tools lacks"
     assert not NOT_THE_WHEEL.search(readme), "an install from a source archive or the git way"
@@ -147,50 +101,24 @@ def test_the_root_readme_installs_this_releases_wheel_by_its_address():
                                                            f"pipx install {_wheel_url()}"]), runs
     assert set(WHEEL_URL.findall(readme)) == {(__version__, __version__)}, WHEEL_URL.findall(readme)
     assert f"[v{__version__} release](https://github.com/{SLUG}/releases/tag/v{__version__})" in readme
-    assert "SHA-256 is on the release page and in the" in readme and "with `--force`" in readme
+    assert "the release page lists the wheel's SHA-256" in readme and "with `--force`" in readme
     # The build attestation (.github/workflows/provenance.yml) is checked on this release's wheel.
     assert f"`gh attestation verify {_wheel()} --repo {SLUG}`" in readme
     assert set(re.findall(r"docpdf-(\d+\.\d+\.\d+)-py3-none-any\.whl", readme)) == {__version__}
     assert "upgrade docpdf" not in readme, "an upgrade doesn't move an install to a new release's wheel"
 
 
-def _check_install_line(line: str, windows: bool = False) -> str:
-    """curl, then the check (shasum, or certutil on Windows), then the installer, then rm; a failure deletes the
-    download and fails. Returns the installer."""
-    (installer,) = [i for i in (WIN_INSTALLERS if windows else INSTALLERS) if f"{i} {_local()}" in line] or [None]
-    assert installer, f"no known installer of {_local()}: {line}"
-    curl = f"curl -fsSL -o {_local()} {_wheel_url()}"
-    sha = next(iter(_pins(line)))
-    check = (f'[ "$(certutil -hashfile {_local()} SHA256 | sed -n 2p | tr -d \' \\r\')" = "{sha}" ] && ' if windows
-             else f'echo "{sha}  $HOME/.local/bin/{_wheel()}" | shasum -a 256 -c - && ')
-    assert line.index(curl) < line.index(check) < line.index(f"{installer} {_local()}"), line
-    ok, failed = line.split(" || ", 1)
-    assert ok.rstrip().endswith(f"&& rm {_local()}"), "a good download is deleted once it's installed"
-    assert f"rm -f {_local()}" in failed and failed.rstrip().endswith("false; }"), \
-        "a bad download is deleted, and the command fails"
-    return installer
-
-
-def test_the_skill_checks_the_wheel_before_each_installer_installs_it():
-    skill = SKILL.read_text(encoding="utf-8")
-    blocks = [b for b in re.findall(r"```\n(.*?)```", skill, flags=re.S) if _wheel() in b]
-    assert [len(b.strip().splitlines()) for b in blocks] == [1] * 6, blocks
-    assert [_check_install_line(b.strip()) for b in blocks[:3]] == list(INSTALLERS), "uv, then pipx, then pip"
-    assert [_check_install_line(b.strip(), windows=True) for b in blocks[3:]] == list(WIN_INSTALLERS), \
-        "then the same three for Windows, checked with certutil"
-    assert "On Windows" in skill[skill.index(blocks[2]) + len(blocks[2]):skill.index(blocks[3])]
-    assert "sha256sum" not in skill, "an unproven fallback: Windows has its own lines"
-    assert _install_lines(skill) == [b.strip() for b in blocks], "every install line is in its own block"
-    assert "A download that doesn't match is deleted before anything is installed" in skill
-
-
-def test_the_plugin_readme_shows_the_skills_uv_command():
+def test_the_plugin_points_to_the_install_instructions():
     skill, plugin = SKILL.read_text(encoding="utf-8"), PLUGIN_README.read_text(encoding="utf-8")
-    (uv,) = [line for line in _install_lines(skill) if f"uv tool install --force {_local()}" in line
-             and "shasum -a 256 -c -" in line]
-    lines = [line.strip() for line in _install_lines(plugin)]
-    assert lines == [uv], "the plugin README shows the skill's macOS and Linux uv command, word for word"
-    _check_install_line(lines[0])
+    where = f"https://github.com/{SLUG}#install"
+    assert skill.count(where) == 1 and where in plugin
+    assert "This plugin doesn't install docpdf." in skill and "The plugin doesn't install it" in plugin
+    readme = README.read_text(encoding="utf-8")
+    assert re.search(r"^## Install$", readme, re.M), "the #install the plugin points to"
+    install = readme.split("\n## Install\n", 1)[1].split("\n## ", 1)[0]
+    for line in ("`brew install --cask libreoffice`", "`winget install TheDocumentFoundation.LibreOffice`",
+                 "`sudo apt install libreoffice-writer`"):
+        assert line in install, "LibreOffice's install lines are in the README only"
 
 
 def test_no_install_in_the_plugin_or_the_code_is_a_source_archive_or_git():
@@ -252,7 +180,9 @@ def test_release_sh_is_the_release_core_with_docpdfs_gates():
                  '"$py" -m pytest -q -p no:cacheprovider -rs --junitxml "$work/suite.xml" tests',
                  'helper no-skips "$work/suite.xml" "$rc"',
                  'repos/$slug/immutable-releases',
-                 '"$py" tools/pin_wheel.py --check --out "$work/dist"',
+                 'repos/$slug/commits/$head/check-runs?per_page=100',
+                 'repos/$slug/check-runs/$id/annotations?per_page=100',
+                 '"$py" tools/build_wheel.py --out "$work/dist"',
                  'git tag -a "$tag" -m "docpdf $v"',
                  "%(taggername)|%(taggeremail)",
                  'git push --atomic origin HEAD "refs/tags/$tag"',
@@ -265,12 +195,12 @@ def test_release_sh_is_the_release_core_with_docpdfs_gates():
                  'gh release upload "$tag" "$wheel" --repo "$slug"',
                  'gh release edit "$tag" --repo "$slug" --draft=false'):
         assert line in text, line
-    # Nothing is uploaded over an asset, and nothing goes out before the suite, the setting, the pin and the scan
+    # Nothing is uploaded over an asset, and nothing goes out before the suite, the setting, the build and the scan
     # have passed; RELEASE_SCAN is checked before anything runs.
     assert text.index('read -ra scan') < text.index('cd "$(git rev-parse --show-toplevel)"')
     assert "--clobber" not in text
     assert (text.index("helper no-skips") < text.index("immutable-releases\" >")
-            < text.index('"$py" tools/pin_wheel.py --check') < text.index('"${scan[@]}" "$wheel"')
+            < text.index('"$py" tools/build_wheel.py --out') < text.index('"${scan[@]}" "$wheel"')
             < text.index('git tag -a "$tag"')
             < text.index("gh release create"))
     assert text.index("gh release upload") < text.index("--draft=false")
@@ -422,6 +352,18 @@ if a[0] == "api":
             for asset in shown["assets"]:
                 asset["digest"] = None
         print(json.dumps(shown))
+    elif path == f"{slug}/commits/{state['head']}/check-runs?per_page=100":
+        if state["check_runs"] == "network":
+            print("error connecting to api.github.com", file=sys.stderr)
+            sys.exit(1)
+        if state["check_runs"] is None:                 # GitHub doesn't have the commit
+            print(json.dumps({"message": "No commit found for SHA: " + state["head"], "status": "422"}))
+            print("gh: No commit found for SHA: " + state["head"] + " (HTTP 422)", file=sys.stderr)
+            sys.exit(1)
+        total = state.get("total_count", len(state["check_runs"]))
+        print(json.dumps({"total_count": total, "check_runs": state["check_runs"]}))
+    elif path.startswith(f"{slug}/check-runs/") and path.endswith("/annotations?per_page=100"):
+        print(json.dumps(state["annotations"].get(path.split("/")[4], [])))
     else:
         sys.exit(99)
 elif a[:2] == ["release", "create"]:
@@ -457,19 +399,18 @@ else:
     sys.exit(99)
 '''
 
-# tools/pin_wheel.py --check --out DIR: "builds" a wheel into DIR. Whether the docs pin it is the helper's own
-# check in release.sh, so this stub never looks at them; FAKE_PIN_RC plays a pin_wheel.py that refused.
-STUB_PIN = r'''
+# tools/build_wheel.py --out DIR: "builds" a wheel into DIR; FAKE_BUILD_RC plays a build that failed.
+STUB_BUILD = r'''
 import hashlib, os, sys
 from pathlib import Path
 a = sys.argv[1:]
 with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as log:
-    log.write("pin_wheel " + " ".join(a) + "\n")
-assert a[:2] == ["--check", "--out"] and len(a) == 3, a
-if os.environ.get("FAKE_PIN_RC", "0") != "0":
-    print("pin_wheel: claude-plugin/README.md pins another wheel", file=sys.stderr)
-    sys.exit(int(os.environ["FAKE_PIN_RC"]))
-out = Path(a[2])
+    log.write("build_wheel " + " ".join(a) + "\n")
+assert a[:1] == ["--out"] and len(a) == 2, a
+if os.environ.get("FAKE_BUILD_RC", "0") != "0":
+    print("build_wheel: uv failed", file=sys.stderr)
+    sys.exit(int(os.environ["FAKE_BUILD_RC"]))
+out = Path(a[1])
 out.mkdir(parents=True, exist_ok=True)
 name = os.environ.get("FAKE_WHEEL_NAME", "docpdf-0.2.0-py3-none-any.whl")
 data = os.environ.get("FAKE_WHEEL_BYTES", "the docpdf 0.2.0 wheel").encode()
@@ -530,24 +471,20 @@ SHA = hashlib.sha256(WHEEL_BYTES).hexdigest()
 OTHER = "0" * 64
 
 
-def _pinned(sha: str = SHA, name: str = WHEEL) -> str:
-    """A skill or plugin README whose install command pins ``name`` at ``sha``."""
-    return (f"Install:\n\n```\ncurl -fsSL -o ~/.local/bin/{name} https://example.com/{name} && "
-            f'echo "{sha}  $HOME/.local/bin/{name}" | shasum -a 256 -c - && uv tool install ~/.local/bin/{name}\n```\n')
+def _check_run(number: int, name: str, conclusion: str | None = "success", app: str = "github-actions") -> dict[str, Any]:
+    return {"id": number, "name": name, "status": "completed" if conclusion else "in_progress",
+            "conclusion": conclusion, "app": {"slug": app}}
 
 
-def _pinned_windows(sha: str = SHA, name: str = WHEEL) -> str:
-    """The same, with the skill's Windows check (certutil)."""
-    return (f"On Windows:\n\n```\ncurl -fsSL -o ~/.local/bin/{name} https://example.com/{name} && "
-            f"[ \"$(certutil -hashfile ~/.local/bin/{name} SHA256 | sed -n 2p | tr -d ' \\r')\" = \"{sha}\" ] && "
-            f"uv tool install ~/.local/bin/{name}\n```\n")
+def _built(commit: str = "c0ffee", sha: str = SHA, name: str = WHEEL) -> dict[str, Any]:
+    """The annotation test.yml's wheel job leaves."""
+    return {"title": "wheel", "annotation_level": "notice", "message": f"commit {commit} builds {name} sha256:{sha}"}
 
 
 class FakeRelease:
-    """A temporary repo with release.sh, fake git, gh, pin_wheel.py and suite, and a state file they share."""
+    """A temporary repo with release.sh, fake git, gh, build_wheel.py and suite, and a state file they share."""
 
     VERSION = "0.2.0"
-    DOCS = {"skill": "claude-plugin/skills/docpdf/SKILL.md", "plugin README": "claude-plugin/README.md"}
 
     def __init__(self, tmp: Path) -> None:
         self.tmp = tmp
@@ -556,16 +493,14 @@ class FakeRelease:
         self.log = tmp / "calls.log"
         self.state_path = tmp / "state.json"
         self.bin.mkdir()
-        for d in ("src/docpdf", "scripts", "tests", "tools", "claude-plugin/skills/docpdf"):
+        for d in ("src/docpdf", "scripts", "tests", "tools"):
             (self.root / d).mkdir(parents=True)
         (self.root / "src/docpdf/__init__.py").write_text(
             f'"""docpdf."""\n\n__version__ = "{self.VERSION}"\n', encoding="utf-8")
         shutil.copy(SCRIPTS / "release.sh", self.root / "scripts/release.sh")
         for name in SUITE:
             (self.root / "tests" / f"{name}.py").write_text(STUB_TEST.replace("{name}", name), encoding="utf-8")
-        (self.root / "tools/pin_wheel.py").write_text(STUB_PIN, encoding="utf-8")
-        for doc in self.DOCS.values():
-            (self.root / doc).write_text(_pinned(), encoding="utf-8")
+        (self.root / "tools/build_wheel.py").write_text(STUB_BUILD, encoding="utf-8")
         _tool(self.bin, "git", FAKE_GIT)
         _tool(self.bin, "gh", FAKE_GH)
         # release.sh waits on GitHub with `sleep 3`; the fakes answer at once, so the waits needn't.
@@ -578,6 +513,8 @@ class FakeRelease:
             "commits": [_commit(pushed=True), _commit()], "remote_main": True, "fast_forward": True,
             "tags": {}, "head": "c0ffee", "remote_tags": [], "push_ok": True, "push_lands": True,
             "immutable": True, "releases": [], "publish_immutable": True,
+            "check_runs": [_check_run(5, "test (ubuntu-latest)"), _check_run(6, "wheel"), _check_run(7, "ci-ok")],
+            "annotations": {"6": [_built()]},
         }
 
     def run(self, version: str | None = None, **env: str | None) -> subprocess.CompletedProcess[str]:
@@ -631,6 +568,8 @@ def rel(tmp_path: Path) -> FakeRelease:
 
 LISTING = "gh api repos/RazorII/docpdf/releases?per_page=100"
 BY_ID = "gh api repos/RazorII/docpdf/releases/41"
+CHECKS = "gh api repos/RazorII/docpdf/commits/c0ffee/check-runs?per_page=100"
+WHEEL_JOB = "gh api repos/RazorII/docpdf/check-runs/6/annotations?per_page=100"
 # release.sh runs tests/test_release.py on its own before anything else, then (Gate 1) the whole suite.
 PRECHECK = "pytest test_release -q -p no:cacheprovider tests/test_release.py"
 SUITE_RUN = "-q -p no:cacheprovider -rs --junitxml "
@@ -646,7 +585,7 @@ def test_release_happy_path(rel: FakeRelease):
                                        "git log --format=%an%n%cn FETCH_HEAD..HEAD",
                                        "pytest test_cli " + SUITE_RUN,
                                        "gh api repos/RazorII/docpdf/immutable-releases",
-                                       "pin_wheel --check --out ", "scan --strict ",
+                                       CHECKS, "build_wheel --out ", WHEEL_JOB, "scan --strict ",
                                        "git tag -a v0.2.0 -m docpdf 0.2.0", "git for-each-ref",
                                        "git push --atomic origin HEAD refs/tags/v0.2.0",
                                        "git ls-remote --exit-code --tags origin refs/tags/v0.2.0",
@@ -659,13 +598,13 @@ def test_release_happy_path(rel: FakeRelease):
     assert published["draft"] is False and published["immutable"] is True
     assert [(x["name"], x["digest"]) for x in published["assets"]] == [(WHEEL, f"sha256:{SHA}")]
     assert rel.state["tags"]["v0.2.0"]["tagger_email"] == NOREPLY
-    # The upload is the wheel pin_wheel.py built, under its wheel name, in the folder it was told to keep it in,
+    # The upload is the wheel build_wheel.py built, under its wheel name, in the folder it was told to keep it in,
     # and the release scan saw that very file.
-    (pin,) = [c for c in rel.calls() if c.startswith("pin_wheel ")]
+    (build,) = [c for c in rel.calls() if c.startswith("build_wheel ")]
     (upload,) = [c for c in rel.calls() if c.startswith("gh release upload ")]
     (scan,) = [c for c in rel.calls() if c.startswith("scan ")]
     wheel = upload.split()[4]
-    assert wheel == pin.split()[-1] + "/" + WHEEL and upload.endswith(" --repo RazorII/docpdf")
+    assert wheel == build.split()[-1] + "/" + WHEEL and upload.endswith(" --repo RazorII/docpdf")
     assert scan == f"scan --strict {wheel} sha256={SHA}"
 
 
@@ -700,43 +639,16 @@ def test_a_failed_release_scan_tags_nothing(rel: FakeRelease):
 
 
 @posix
-def test_a_failed_pin_check_tags_nothing(rel: FakeRelease):
-    proc = rel.run(FAKE_PIN_RC="1")
-    assert proc.returncode != 0 and "pin_wheel: claude-plugin/README.md pins another wheel" in proc.stderr
+def test_a_failed_build_tags_nothing(rel: FakeRelease):
+    proc = rel.run(FAKE_BUILD_RC="1")
+    assert proc.returncode != 0 and "build_wheel: uv failed" in proc.stderr
     assert not rel.ran("scan ") and not rel.tagged() and not rel.released()
-
-
-@posix
-@pytest.mark.parametrize("doc, text, says", [
-    ("skill", _pinned(OTHER), f"pins {OTHER} for {WHEEL}; the built wheel is {SHA}"),
-    ("plugin README", _pinned(OTHER), f"pins {OTHER} for {WHEEL}; the built wheel is {SHA}"),
-    ("skill", _pinned() + _pinned(OTHER), f"pins {OTHER} for {WHEEL}, {SHA} for {WHEEL}; the built wheel"),
-    ("skill", _pinned(SHA, "docpdf-0.1.9-py3-none-any.whl"),
-     f"pins {SHA} for docpdf-0.1.9-py3-none-any.whl; the built wheel is {SHA} for {WHEEL}"),
-    ("plugin README", "No install command here.\n", "pins nothing; the built wheel"),
-    ("skill", _pinned() + _pinned_windows(OTHER), f"pins {OTHER} for {WHEEL}, {SHA} for {WHEEL}; the built wheel"),
-], ids=["skill-other-sha", "plugin-readme-other-sha", "skill-two-shas", "skill-other-wheel", "plugin-readme-no-pin",
-        "skill-windows-other-sha"])
-def test_the_uploaded_wheel_is_hashed_again_against_both_pins(rel: FakeRelease, doc: str, text: str, says: str):
-    # The stub pin_wheel.py passes whatever the docs say: this is release.sh's own check of the file it uploads.
-    (rel.root / rel.DOCS[doc]).write_text(text, encoding="utf-8")
-    proc = rel.run()
-    assert proc.returncode != 0 and f"{rel.DOCS[doc]} {says}" in proc.stderr, proc.stderr
-    assert "tools/pin_wheel.py --write" in proc.stderr
-    assert not rel.ran("scan ") and not rel.tagged() and not rel.released()
-
-
-@posix
-def test_windows_pins_of_the_built_wheel_pass(rel: FakeRelease):
-    (rel.root / rel.DOCS["skill"]).write_text(_pinned() + _pinned_windows(), encoding="utf-8")
-    proc = rel.run()
-    assert proc.returncode == 0, proc.stderr
 
 
 @posix
 def test_a_wheel_of_another_name_tags_nothing(rel: FakeRelease):
     proc = rel.run(FAKE_WHEEL_NAME="docpdf-0.1.9-py3-none-any.whl")
-    assert proc.returncode != 0 and "tools/pin_wheel.py built ['docpdf-0.1.9-py3-none-any.whl']" in proc.stderr
+    assert proc.returncode != 0 and "tools/build_wheel.py built ['docpdf-0.1.9-py3-none-any.whl']" in proc.stderr
     assert not rel.tagged()
 
 
@@ -848,7 +760,7 @@ def test_a_main_this_checkout_lacks_stops_the_release(rel: FakeRelease):
 def test_gate_1_refuses_a_skipped_or_failed_test(rel: FakeRelease, plant: str, test: str):
     proc = rel.run(**{plant: test})
     assert proc.returncode != 0 and "the suite must all run and pass" in proc.stderr, proc.stderr
-    assert rel.ran(f"pytest {test} ") and not rel.tagged() and not rel.ran("gh ") and not rel.ran("pin_wheel")
+    assert rel.ran(f"pytest {test} ") and not rel.tagged() and not rel.ran("gh ") and not rel.ran("build_wheel")
 
 
 @posix
@@ -881,7 +793,7 @@ def test_gate_2_refuses_while_immutable_releases_are_off(rel: FakeRelease, answe
     rel.state["immutable"] = False if answer == "404" else "disabled"
     proc = rel.run()
     assert proc.returncode != 0 and "immutable releases are off" in proc.stderr, proc.stderr
-    assert not rel.tagged() and not rel.released() and not rel.ran("pin_wheel")
+    assert not rel.tagged() and not rel.released() and not rel.ran("build_wheel")
 
 
 @posix
@@ -893,6 +805,76 @@ def test_a_failed_settings_read_says_so_instead_of_calling_it_off(rel: FakeRelea
     assert proc.returncode != 0 and not rel.tagged()
     assert "couldn't read the immutable-releases setting for RazorII/docpdf: " in proc.stderr
     assert said in proc.stderr and "immutable releases are off" not in proc.stderr
+
+
+@posix
+@pytest.mark.parametrize("runs, says", [
+    (None, "couldn't read the check runs of HEAD for RazorII/docpdf: gh: No commit found for SHA: c0ffee"),
+    ("network", "couldn't read the check runs of HEAD for RazorII/docpdf: error connecting"),
+    ([], "GitHub has no ci-ok check for HEAD (c0ffee)"),
+    ([_check_run(6, "wheel")], "GitHub has no ci-ok check for HEAD"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", app="another-app")], "GitHub has no ci-ok check for HEAD"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", "failure")], "ci-ok on GitHub isn't green for HEAD (c0ffee): failure"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", None)], "ci-ok on GitHub isn't green for HEAD (c0ffee): in_progress"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "ci-ok", "failure")], "isn't green for HEAD"),
+    ([_check_run(7, "ci-ok")], "GitHub has no wheel check for HEAD"),
+    # A second run of the tests that is still going, or went wrong, before its own ci-ok is there
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "wheel", None)],
+     "wheel on GitHub isn't green for HEAD (c0ffee): in_progress"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "test (macos-latest, 3.12, pypdf)", "failure")],
+     "test (macos-latest, 3.12, pypdf) on GitHub isn't green for HEAD (c0ffee): failure"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "test (windows-latest, 3.12, pypdf)", None)],
+     "isn't green for HEAD (c0ffee): in_progress"),
+], ids=["not-pushed", "network", "no-checks", "missing", "another-app", "red", "running", "one-of-two-red", "no-wheel",
+        "second-wheel-running", "second-test-red", "second-test-running"])
+def test_a_commit_without_a_green_ci_on_github_tags_nothing(rel: FakeRelease, runs: Any, says: str):
+    rel.state["check_runs"] = runs
+    proc = rel.run()
+    assert proc.returncode != 0 and says in proc.stderr, proc.stderr
+    assert not rel.tagged() and not rel.released() and not rel.ran("build_wheel")
+
+
+@posix
+def test_a_cut_off_list_of_checks_tags_nothing(rel: FakeRelease):
+    """GitHub lists at most 100 runs at a time. A red one could be among the others."""
+    rel.state["total_count"] = 101
+    proc = rel.run()
+    assert proc.returncode != 0 and "GitHub has 101 check runs for HEAD (c0ffee) and listed only 3" in proc.stderr
+    assert not rel.tagged() and not rel.released() and not rel.ran("build_wheel")
+
+
+@posix
+def test_other_runs_of_the_commit_do_not_count(rel: FakeRelease):
+    """On a rerun after publishing, the provenance and the install check may still be running, or have failed."""
+    rel.state["check_runs"] += [_check_run(8, "provenance", None), _check_run(9, "install (ubuntu-latest)", "failure"),
+                                _check_run(10, "test (their-ci)", "failure", app="another-app")]
+    proc = rel.run()
+    assert proc.returncode == 0, proc.stderr
+
+
+@posix
+@pytest.mark.parametrize("notes, says", [
+    ([_built(sha=OTHER)], f"GitHub's Mac builds another wheel from HEAD (c0ffee): {WHEEL} sha256:{OTHER}"),
+    ([_built(name="docpdf-0.1.9-py3-none-any.whl")], "GitHub's Mac builds another wheel from HEAD"),
+    ([_built(), _built(sha=OTHER)], "GitHub's Mac builds another wheel from HEAD"),
+    ([], "GitHub's wheel job says no SHA-256 for HEAD"),
+    ([_built("0ther")], "GitHub's wheel job says no SHA-256 for HEAD"),
+], ids=["wrong-hash", "wrong-name", "two-hashes", "missing", "another-commit"])
+def test_a_wheel_githubs_mac_does_not_build_too_tags_nothing(rel: FakeRelease, notes: list[dict[str, Any]], says: str):
+    rel.state["annotations"] = {"6": notes}
+    proc = rel.run()
+    assert proc.returncode != 0 and says in proc.stderr, proc.stderr
+    assert not rel.ran("scan ") and not rel.tagged() and not rel.released()
+
+
+@posix
+def test_the_wheel_of_a_pull_requests_merge_is_passed_over(rel: FakeRelease):
+    """A commit that was also in a pull request has two wheel jobs, and one of them built the merge."""
+    rel.state["check_runs"] += [_check_run(8, "wheel"), _check_run(9, "ci-ok")]
+    rel.state["annotations"]["8"] = [_built("merge", OTHER)]
+    proc = rel.run()
+    assert proc.returncode == 0, proc.stderr
+    assert "GitHub's Mac builds the same wheel" in proc.stdout
 
 
 @posix
@@ -1041,7 +1023,7 @@ def test_a_rerun_publishes_a_draft_that_holds_the_wheel(rel: FakeRelease):
 
 @posix
 @pytest.mark.parametrize("assets, says", [
-    ([(WHEEL, f"sha256:{OTHER}")], f"{WHEEL} has digest sha256:{OTHER}, the skill pins sha256:{SHA}"),
+    ([(WHEEL, f"sha256:{OTHER}")], f"{WHEEL} has digest sha256:{OTHER}, the built wheel is sha256:{SHA}"),
     ([(WHEEL, f"sha256:{SHA}"), ("notes.txt", "sha256:" + "1" * 64)],
      f"notes.txt is attached, and only {WHEEL} belongs there"),
     ([("docpdf-0.2.0.tar.gz", "sha256:" + "1" * 64)], f"{WHEEL} isn't attached"),

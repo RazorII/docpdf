@@ -4,9 +4,9 @@ name: provenance
 # `gh attestation verify <wheel> --repo RazorII/docpdf` can tie a downloaded wheel to this
 # repository's tagged source.
 #
-# The rebuild job builds the wheel exactly as scripts/release.sh does (tools/pin_wheel.py --check:
+# The rebuild job builds the wheel exactly as scripts/release.sh does (tools/build_wheel.py:
 # uv build --wheel from a clean git archive of the tagged commit, with the build backend pinned
-# exactly, so one commit builds one wheel byte for byte), downloads the wheel attached to the
+# exactly, so on macOS one commit builds one wheel byte for byte), downloads the wheel attached to the
 # release, and fails unless the two have the same SHA-256. Only then does the attest job sign a SLSA
 # build provenance attestation for that digest with actions/attest-build-provenance.
 #
@@ -68,7 +68,7 @@ jobs:
           print(sys.executable, sys.version)
           print("zlib", zlib.ZLIB_RUNTIME_VERSION, "at run time,", zlib.ZLIB_VERSION, "at build time")'
       - name: Rebuild the wheel from the tag, as scripts/release.sh does
-        run: python3 tools/pin_wheel.py --check --out "$RUNNER_TEMP/rebuilt"
+        run: python3 tools/build_wheel.py --out "$RUNNER_TEMP/rebuilt"
       - name: Download the wheel attached to the release
         run: |
           wheel="docpdf-${TAG#v}-py3-none-any.whl"

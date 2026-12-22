@@ -2,7 +2,7 @@
 name: docpdf
 description: Convert Word documents (.docx, .doc, .rtf, .odt) to PDF from the command line with docpdf, which converts with LibreOffice and then checks the PDF's page count, fonts, text and pictures against the document. Use whenever the user wants a Word file as a PDF (to print, sign, send, attach or upload), asks to convert doc/docx/rtf/odt to PDF, a PDF made from a Word file looks wrong, or you need to render a Word document to check how it looks (especially on macOS).
 license: MIT
-compatibility: Needs LibreOffice, Python 3.10 or newer, and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Only installing docpdf uses the network, to download it from GitHub and pypdf from PyPI.
+compatibility: Needs docpdf 0.1.9 or newer (the plugin doesn't install it), LibreOffice, Python 3.10 or newer, and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Converting uses no network.
 ---
 
 # docpdf: Word documents to faithful PDFs
@@ -11,50 +11,17 @@ docpdf converts a document, then checks the result: the page count Word recorded
 
 This skill needs **docpdf 0.1.9 or newer**, and **LibreOffice, which is required**: docpdf can't convert anything without it. It works wherever you can run shell commands: Claude Code on macOS, Windows or Linux, and claude.ai's own sandbox (tested 2026-10-23: Ubuntu 24.04, LibreOffice 24.2 already installed, uv available).
 
-## 1. Find docpdf, or install it
+## 1. Find docpdf
 
-uv and pipx put the command in `~/.local/bin`, which often isn't on the shell's PATH. So look before installing:
+uv puts the command in `~/.local/bin`, which often isn't on the shell's PATH. So look in all three places:
 
 1. `docpdf --version`
-2. If that's not found: `~/.local/bin/docpdf --version` (on Windows, `%USERPROFILE%\.local\bin\docpdf.exe --version`), or `"$(uv tool dir --bin)/docpdf" --version` when uv is installed.
+2. `~/.local/bin/docpdf --version` (on Windows, `%USERPROFILE%\.local\bin\docpdf.exe --version`)
+3. `"$(uv tool dir --bin)/docpdf" --version`, when uv is installed
 
-Whichever works, use that exact command for everything below. If it reports a version older than 0.1.9, install this release over it with the matching command below (a plain `uv tool upgrade` doesn't move an install to a new release).
+Use whichever works for everything below. This plugin doesn't install docpdf. If none of them works, or the version is older than 0.1.9, tell the user that this skill needs docpdf 0.1.9 or newer, point them to the install instructions at https://github.com/RazorII/docpdf#install, and stop.
 
-Only if none of them works, install this release. Each command downloads this release's wheel from its GitHub release into `~/.local/bin`, checks it against its pinned SHA-256, installs that file and deletes it. A download that doesn't match is deleted before anything is installed, so never skip or edit the check. Prefer uv, then pipx, then pip, and run exactly one of these. On macOS and Linux:
-
-```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && echo "6e9cfac8010fe2c4437e4c1d1edd9768f0366e35bbb41e6a8764f8a19ad58a9f  $HOME/.local/bin/docpdf-0.1.9-py3-none-any.whl" | shasum -a 256 -c - && uv tool install --force ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
-```
-
-```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && echo "6e9cfac8010fe2c4437e4c1d1edd9768f0366e35bbb41e6a8764f8a19ad58a9f  $HOME/.local/bin/docpdf-0.1.9-py3-none-any.whl" | shasum -a 256 -c - && pipx install --force ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
-```
-
-```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && echo "6e9cfac8010fe2c4437e4c1d1edd9768f0366e35bbb41e6a8764f8a19ad58a9f  $HOME/.local/bin/docpdf-0.1.9-py3-none-any.whl" | shasum -a 256 -c - && python3 -m pip install --user ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
-```
-
-On Windows (Claude Code's shell there is Git Bash, which has no `shasum`, so the check uses Windows' own `certutil`):
-
-```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.9-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "6e9cfac8010fe2c4437e4c1d1edd9768f0366e35bbb41e6a8764f8a19ad58a9f" ] && uv tool install --force ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
-```
-
-```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.9-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "6e9cfac8010fe2c4437e4c1d1edd9768f0366e35bbb41e6a8764f8a19ad58a9f" ] && pipx install --force ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
-```
-
-```
-mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/docpdf-0.1.9-py3-none-any.whl https://github.com/RazorII/docpdf/releases/download/v0.1.9/docpdf-0.1.9-py3-none-any.whl && [ "$(certutil -hashfile ~/.local/bin/docpdf-0.1.9-py3-none-any.whl SHA256 | sed -n 2p | tr -d ' \r')" = "6e9cfac8010fe2c4437e4c1d1edd9768f0366e35bbb41e6a8764f8a19ad58a9f" ] && python -m pip install --user ~/.local/bin/docpdf-0.1.9-py3-none-any.whl && rm ~/.local/bin/docpdf-0.1.9-py3-none-any.whl || { rm -f ~/.local/bin/docpdf-0.1.9-py3-none-any.whl; echo "docpdf wasn't installed"; false; }
-```
-
-The wheel needs no git, so a Mac without Apple's developer tools installs it too. In a sandbox whose Python refuses pip with "externally-managed-environment" (claude.ai's does), use uv.
-
-Then run `docpdf --engines`. Exit code 3 means LibreOffice isn't installed, and nothing can be converted until it is. Tell the user that plainly, then ask before installing it, since it's a large download:
-
-- macOS: `brew install --cask libreoffice`
-- Windows: `winget install TheDocumentFoundation.LibreOffice`
-- Debian / Ubuntu: `sudo apt install libreoffice-writer` (as root in a sandbox, without `sudo`)
+Then run `docpdf --engines`. Exit code 3 means LibreOffice isn't installed, and nothing can be converted until it is. Tell the user that plainly, point them to the same install instructions, which say how to get LibreOffice on each system, and stop.
 
 In a sandbox (claude.ai and the like), write PDFs where that environment hands files to the user, not just into its working folder.
 
