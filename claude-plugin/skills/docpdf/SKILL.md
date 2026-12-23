@@ -52,7 +52,7 @@ For each entry in `results`:
 - `unsure_text` not empty: a header or footer isn't in the PDF, and docpdf can't tell whether it should be, mostly in documents with several sections. It isn't a failure. Look at the pages, and tell the user if a letterhead or a footer is missing. In an `.odt`, docpdf never checks headers and footers, and says nothing.
 - `tracked_changes`: how many tracked changes the document has, and `shown`, whether the PDF shows them.
   - `shown` true: the PDF has the changes marked, with deleted text struck through. Tell the user before the PDF goes anywhere, with the example from the warning. For a clean copy, the user decides which changes to accept or reject; never decide that for them.
-  - A warning that deleted text is shown as normal text: say so first, because nothing in the PDF marks those words as deleted.
+  - A warning that deleted text is shown as normal text, or a deleted picture or object as if it were still there: say so first, because nothing in the PDF marks it as deleted.
   - `shown` false and counts above 0, without such a warning: pass on the note in one line. If a deletion has to be gone (an old price, a name), look for it on the pages first: docpdf can miss very short ones and words the document also has elsewhere.
   - `shown` null: the changes are in a header or footer, and docpdf can't tell whether it was printed. Look at the pages.
   - `tracked_changes` itself `null`: docpdf couldn't look (always so for `.doc` and `.rtf`). Say so if the document may have tracked changes.

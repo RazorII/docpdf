@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import xml.etree.ElementTree as ET
 import zipfile
 from collections import namedtuple
 
@@ -18,10 +19,13 @@ from docpdf import cli
 from docpdf.content import PdfContent, read_content
 from docpdf.engines import LibreOffice
 from docpdf.evidence import normalise
-from wordxml import (HIDE, as_odt, as_pdfs, bars, checked, colours, deleted, docx, field, formatted, inserted, mark, moved,
-                     note_ref, para, picture, png, row, run, section, table, text, text_box)
+from docpdf.tracked import W, Changes, settle_docx
+from wordxml import (HIDE, add_chart, as_odt, as_pdfs, bars, chart, checked, colours, deleted, docx, field, formatted,
+                     inserted, mark, moved, note_ref, old_picture, para, picture, png, row, run, section, shape, table,
+                     text, text_box)
 
-SHOWN, KEPT, NOTHING, ACCEPTED = "shown", "kept", "nothing", "accepted"
+NAMESPACE = f'xmlns:w="{W[1:-1]}"'
+SHOWN, KEPT, STAYS, NOTHING, ACCEPTED = "shown", "kept", "stays", "nothing", "accepted"
 
 # counts is inserted, deleted, moved, formatting. gone lists words that only the shown PDF has.
 Case = namedtuple("Case", "document counts shown hidden gone example", defaults=(ACCEPTED, "", ""))
@@ -101,6 +105,35 @@ CASES = {
     "a deleted picture": Case(
         dict(body=para(run("Logos "), picture("rIdNew"), deletion(picture("rIdOld"))),
              pictures={"rIdNew": LOGO, "rIdOld": OLD_LOGO}), (0, 1, 0, 0), SHOWN),
+    # Pictures and shapes. Only a deleted picture that stands in the line gets colour.
+    "an inserted picture": Case(
+        dict(body=para(run("Logos "), f'<w:ins {mark()}>{picture("rIdNew")}</w:ins>'), pictures={"rIdNew": LOGO}),
+        (1, 0, 0, 0), SHOWN),
+    "an inserted shape": Case(
+        dict(body=para(run("Beside."), f"<w:ins {mark()}>{shape()}</w:ins>")), (1, 0, 0, 0), SHOWN),
+    "a deleted shape": Case(dict(body=para(run("Beside."), deletion(shape()))), (0, 1, 0, 0), SHOWN),
+    "a shape inserted and deleted by one person": Case(
+        dict(body=para(run("Beside."), f"<w:ins {mark()}>{deletion(shape(floating=False))}</w:ins>")),
+        (1, 1, 0, 0), SHOWN),
+    "a floating shape inserted and deleted by one person": Case(
+        dict(body=para(run("Beside."), f"<w:ins {mark()}>{deletion(shape())}</w:ins>")), (1, 1, 0, 0), STAYS, STAYS),
+    "an inserted picture in the older format": Case(
+        dict(body=para(run("Logos "), f'<w:ins {mark()}>{old_picture("rIdNew")}</w:ins>'), pictures={"rIdNew": LOGO}),
+        (1, 0, 0, 0), NOTHING),
+    "a deleted picture in the older format": Case(
+        dict(body=para(run("Logos "), deletion(old_picture("rIdOld"))), pictures={"rIdOld": OLD_LOGO}),
+        (0, 1, 0, 0), STAYS, STAYS),
+    "an inserted text box without words": Case(
+        dict(body=para(run("Beside."), f"<w:ins {mark()}>{text_box(text(''))}</w:ins>")), (1, 0, 0, 0), NOTHING),
+    "a text box with only a space, inserted and deleted by one person": Case(
+        dict(body=para(run("Beside."), f"<w:ins {mark()}>{deletion(text_box(text(' ')))}</w:ins>")),
+        (1, 1, 0, 0), NOTHING),
+    "a reformatted picture": Case(
+        dict(body=para(run("Logos "), picture("rIdNew", formatted())), pictures={"rIdNew": LOGO}),
+        (0, 0, 0, 1), NOTHING),
+    "a reformatted picture in a paragraph of its own": Case(
+        dict(body=para(picture("rIdNew", formatted())) + text("Below."), pictures={"rIdNew": LOGO}),
+        (0, 0, 0, 1), SHOWN),
     # Formatting
     "bold words": Case(dict(body=para(run("Plain, "), run("bold.", formatted()))), (0, 0, 0, 1), SHOWN),
     "a centred paragraph": Case(
@@ -148,6 +181,16 @@ CASES = {
     "a paragraph mark's font": Case(
         dict(body=para(run("Body."), props=f"<w:rPr><w:b/><w:rPrChange {mark()}><w:rPr/></w:rPrChange></w:rPr>")),
         (0, 0, 0, 1), NOTHING),
+    "an inserted page break": Case(
+        dict(body=para(run("Open."), f"<w:ins {mark()}>{PAGE}</w:ins>", run("Shut."))), (1, 0, 0, 0), NOTHING),
+    "a deleted page break": Case(
+        dict(body=para(run("Open."), deletion(PAGE), run("Shut."))), (0, 1, 0, 0), NOTHING),
+    "a page break inserted in a paragraph of its own": Case(
+        dict(body=text("Open.") + para(f"<w:ins {mark()}>{PAGE}</w:ins>") + text("Shut.")), (1, 0, 0, 0), SHOWN),
+    "a line break inserted": Case(
+        dict(body=para(run("Open."), f"<w:ins {mark()}>{LINE}</w:ins>", run("Shut."))), (1, 0, 0, 0), SHOWN),
+    "a space in bold": Case(
+        dict(body=para(run("Two"), run(" ", formatted()), run("three."))), (0, 0, 0, 1), SHOWN),
     "an empty insertion": Case(dict(body=para(run("Body."), f"<w:ins {mark()}/>")), (1, 0, 0, 0), NOTHING),
     # Deleted words that print as ordinary words
     "deleted and reformatted": Case(
@@ -209,7 +252,11 @@ CASES = {
            ("after a page break and before words", (run("Open."), PAGE, QUIET, run("Daily.")), SHOWN),
            ("after a column break", (run("Open."), PAGE.replace("page", "column"), QUIET), NOTHING),
            ("after a line break", (LINE, QUIET), SHOWN),
-           ("before a line break", (QUIET, LINE, run("Open.")), NOTHING)]},
+           ("before a line break", (QUIET, LINE, run("Open.")), NOTHING),
+           ("after words and a line break", (run("Open."), LINE, QUIET), SHOWN),
+           ("after a line break and other hidden text", (LINE, run("Daily.", VANISH), QUIET), NOTHING)]},
+    "hidden text inserted before and after a line break": Case(
+        dict(body=para(QUIET, LINE, QUIET) + text("Shut.")), (2, 0, 0, 0), NOTHING),
     "hidden text moved here": Case(
         dict(body=para(run("Open."), TO.replace("<w:r>", f"<w:r><w:rPr>{VANISH}</w:rPr>"))), (0, 0, 1, 0), SHOWN),
     "hidden text in bold": Case(
@@ -232,7 +279,10 @@ NO_WORDS = {
     "a deleted space", "an inserted page number in hidden text", "hidden text inserted",
     "hidden text inserted beside a page number", "hidden text inserted, then a page break",
     "hidden text inserted, after a page break and before words", "hidden text inserted, after a line break",
-    "hidden text moved here", "hidden text in bold", "text made hidden",
+    "hidden text inserted, after words and a line break", "hidden text moved here", "hidden text in bold",
+    "an inserted picture", "an inserted shape", "a deleted shape", "a shape inserted and deleted by one person",
+    "a reformatted picture in a paragraph of its own", "text made hidden",
+    "a page break inserted in a paragraph of its own", "a line break inserted", "a space in bold",
 }
 
 # Hidden deletions whose formatting was changed too, with a word of each. LibreOffice 26 prints them as ordinary words,
@@ -286,18 +336,21 @@ def pdf_text(pdf) -> str:
 
 
 def verdict(result) -> str:
-    """Which of the four things docpdf said. Two of them are warnings, two are notes."""
+    """Which of the five things docpdf said. Three of them are warnings, two are notes."""
     said = [n for n in result.notes if "tracked changes" in n]
     if result.warnings:
         assert not said
         assert result.visual_check["suggested"]
         assert set(result.problems) <= set(result.visual_check["reasons"])
     if result.problems == ["tracked changes are shown"]:
-        assert len(result.warnings) == 1 and "and the PDF shows them" in result.warnings[0]
+        assert len(result.warnings) == 1 and re.search("and the PDF shows (them|those)", result.warnings[0])
         return SHOWN
     if result.problems == ["deleted text is shown as normal text"]:
         assert len(result.warnings) == 1 and "some deleted text as normal text" in result.warnings[0]
         return KEPT
+    if result.problems == ["a deleted picture or object is shown"]:
+        assert len(result.warnings) == 1 and "as if it were still there" in result.warnings[0]
+        return STAYS
     assert result.problems == [] and result.warnings == [] and len(said) == 1
     return NOTHING if "nothing in the PDF shows them" in said[0] else ACCEPTED
 
@@ -336,7 +389,7 @@ def test_word_document_shows_its_changes(converted, name):
     pages = range(len(PdfReader(str(pdf)).pages))
     assert any(bars(pdf, n) or colours(pdf, n) for n in pages) is (case.shown == SHOWN)
     if case.shown == SHOWN:
-        assert ("not to words you can read" in result.warnings[0]) is (name in NO_WORDS)
+        assert ("the PDF shows those to pictures, spaces" in result.warnings[0]) is (name in NO_WORDS)
         assert colours(pdf) or name in NO_WORDS or name == "a centred paragraph"
 
 
@@ -348,6 +401,54 @@ def test_word_document_hides_its_changes(converted, name):
     # The number in front of a footnote keeps the colour of its reformatting.
     assert not colours(pdf) or name == "a deleted, reformatted footnote"
     assert not bars(pdf)
+
+
+SPACE = para(run("Two"), inserted(" "), run("three."))
+
+
+@pytest.mark.parametrize("body, problem", [
+    (SPACE + para(run("The fee is "), f'<w:ins {mark()}>{deleted(OLD)}</w:ins>'),
+     "deleted text is shown as normal text"),
+    (SPACE + table(row(run("Old row.")), row(run("New row."), props=f"<w:ins {mark()}/>")), None),
+])
+def test_a_marked_space_denies_no_other_change(tmp_path, libreoffice, body, problem):
+    document = docx(tmp_path / "a.docx", body)
+    pdf = as_pdfs(libreoffice, tmp_path / "profile", tmp_path / "pdf", [document])[document]
+    result = checked(document, pdf)
+    assert result.problems == ["tracked changes are shown"] + [problem] * bool(problem)
+    assert "the PDF shows those to pictures, spaces" in result.warnings[0] and " not " not in result.warnings[0]
+
+
+@pytest.mark.parametrize("settings", ["", HIDE])
+def test_a_deleted_chart_stays(tmp_path, libreoffice, settings):
+    """LibreOffice prints it as if nobody had deleted it, whatever the document's setting."""
+    paths = [docx(tmp_path / f"{name}.docx", para(run("Sales."), content), settings=settings)
+             for name, content in (("without", ""), ("with", chart()), ("deleted", deletion(chart())))]
+    paths[1:] = map(add_chart, paths[1:])
+    made = as_pdfs(libreoffice, tmp_path / "profile", tmp_path / "pdf", paths)
+    without, whole, deleted_one = (pdf_text(made[p]) for p in paths)
+    assert "oat" not in without and "oat" in whole and deleted_one == whole
+    assert not bars(made[paths[2]]) and not colours(made[paths[2]])
+    result = checked(paths[2], made[paths[2]])
+    assert verdict(result) == STAYS and result.tracked_changes["shown"] is False
+
+
+@pytest.mark.parametrize("in_header", [deleted("a") + inserted("b"), deletion("<w:r><w:pict/></w:r>")])
+@pytest.mark.parametrize("change, problems", [
+    (inserted(" "), ["tracked changes are shown", "tracked changes may be shown"]),
+    (inserted(" green"), ["tracked changes are shown"]),
+    ("", ["tracked changes may be shown"]),
+])
+def test_a_header_docpdf_cannot_be_sure_of(change, problems, in_header):
+    # What the body shows is known, what the header shows isn't. Words in colour already say to look at the changes.
+    body, header = (settle_docx(ET.fromstring(f"<w:p {NAMESPACE}>{run('Two')}{x}</w:p>"), hidden=False)
+                    for x in (change, in_header))
+    found = Changes()
+    found.add(body, True)
+    found.add(header, None)
+    result = cli.Result(source="a.docx", engine="libreoffice")
+    cli._report_changes(result, found)
+    assert result.problems == problems and len(result.warnings) == len(problems)
 
 
 def saved_reformatting(result) -> int:

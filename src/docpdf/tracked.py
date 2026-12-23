@@ -17,8 +17,13 @@ comes from converting documents, not from a specification, and the tests convert
 * A field prints without a stored result when LibreOffice works it out itself, such as a page number.
 * Shown, but nothing to see: changes to sections, tables, rows, cells and numbering, and to the formatting of a
   paragraph mark. In an .odt also changes to paragraph settings.
-* Shown, but nothing to read: changes to spaces and paragraph marks, and to hidden text that has something else beside
-  it in its paragraph. The page has the bar in the margin then, and now and then a coloured underline.
+* Shown, but nothing to read: changes to spaces, line breaks and paragraph marks, and to hidden text that has something
+  else beside it (_changes_hidden_text has the rule). The page has the bar in the margin then, and now and then a
+  coloured underline. A page or column break gets the bar only when its paragraph holds nothing else. A picture or shape
+  has only the bar too, unless it's a deleted picture in the line: that one is crossed out.
+* Neither shown nor left out: charts, and pictures, shapes and embedded objects in Word's older format (w:pict and
+  w:object), such as an equation from the old editor. A deleted one prints as if nothing had happened to it, whatever
+  the setting. So does a floating picture or shape that one person inserted and deleted.
 """
 
 from __future__ import annotations
@@ -30,6 +35,8 @@ from typing import Iterator, List, Optional
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 TEXT_NS = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 DRAW = "{urn:oasis:names:tc:opendocument:xmlns:drawing:1.0}"
@@ -45,7 +52,10 @@ _REMOVED = (f"{W}del", f"{W}moveFrom")
 _PROPERTIES = tuple(f"{W}{n}" for n in ("rPr", "tblPr", "tblPrEx", "tblGrid", "trPr", "tcPr", "sectPr"))
 _UNPRINTED = tuple(f"{W}{n}" for n in ("rPr", "fldChar", "instrText", "delInstrText", "lastRenderedPageBreak"))
 _BLANKS = tuple(f"{W}{n}" for n in ("tab", "ptab", "br", "cr"))
-_OBJECTS = (f"{W}drawing", f"{W}pict", f"{W}object", f"{MC}AlternateContent")
+_OLD_OBJECTS = (f"{W}pict", f"{W}object")
+_OBJECTS = (f"{W}drawing", f"{MC}AlternateContent", *_OLD_OBJECTS)
+_PICTURE = "http://schemas.openxmlformats.org/drawingml/2006/picture"
+_CHART = "http://schemas.openxmlformats.org/drawingml/2006/chart"
 # The fields that print, and are marked when they're deleted or inserted, though the file stores no result for them
 _WORKED_OUT = (
     "PAGE NUMPAGES PAGEREF REF STYLEREF AUTONUM IF MACROBUTTON DATE TIME CREATEDATE SAVEDATE PRINTDATE EDITTIME "
@@ -65,11 +75,12 @@ class Changes:
     formatting: int = 0
     hidden: bool = False  # the document's own setting
     marked: bool = False  # the PDF shows some of them as changes
-    readable: bool = False  # ... in words or pictures, not only spaces, paragraph marks and hidden text
+    readable: bool = False  # ... in colour, which only words and deleted pictures get
     unsure: bool = False  # they're in a header or footer that may be in the PDF
     struck: str = ""  # a deleted passage the PDF shows struck through
     kept: bool = False  # deleted words the PDF shows as ordinary text
     kept_text: str = ""  # ... and an example
+    kept_object: bool = False  # a deleted picture, shape or object the PDF shows as if it were still there
     either: bool = False  # hidden deletions with changed formatting: not every LibreOffice prints them
 
     def __bool__(self) -> bool:
@@ -83,13 +94,14 @@ class Changes:
         self.formatting += other.formatting
         self.either = self.either or other.either
         if printed is None:
-            self.unsure = self.unsure or other.marked or other.kept
+            self.unsure = self.unsure or other.marked or other.kept or other.kept_object
         elif printed:
             self.marked = self.marked or other.marked
             self.readable = self.readable or other.readable
             self.struck = self.struck or other.struck
             self.kept = self.kept or other.kept
             self.kept_text = self.kept_text or other.kept_text
+            self.kept_object = self.kept_object or other.kept_object
 
     def mark(self, readable: bool) -> None:
         self.marked = True
@@ -161,7 +173,7 @@ def _count(parent: ET.Element, author: Optional[str], found: Changes, hidden: bo
             before = (found.inserted, found.deleted)
             moved_away += _count(el, None, found, hidden)
             _count_paragraph_mark(el, before, found, hidden)
-            if not hidden and _changes_hidden_text(el):
+            if not hidden and (_changes_hidden_text(el) or _changes_lone_break(el) or _formats_lone_picture(el)):
                 found.mark(readable=False)
             continue
         if tag in (f"{W}tr", f"{W}tc") and _is_deleted(el):
@@ -183,18 +195,23 @@ def _count(parent: ET.Element, author: Optional[str], found: Changes, hidden: bo
                 found.deleted += 1
             else:
                 moved_away += 1
+            own = author is not None and author == _author(el)
+            objects = [child for r in _runs(el) for child in r if child.tag in _OBJECTS]
+            if any(_is_unmarkable(obj) or (own and _floats(obj) and _is_wordless(obj)) for obj in objects):
+                found.kept_object = True
             runs = [] if hidden else list(_runs(el))
-            if author is not None and author == _author(el):
+            if own:
                 runs = [r for r in runs if not _vanishes(r)]
                 words = "".join(_words(r, boxes=True) for r in runs)
                 if words.strip() or any(_has_note(r) or _has_field(r) for r in runs):
                     found.keep(words)
-                if any(_has_picture(r) for r in runs):  # a picture is marked even then
-                    found.mark(readable=True)
+                for obj in objects if runs else ():  # what stands in the line is marked even then
+                    if _has_picture(obj) or (_is_wordless(obj) and not _floats(obj) and not _is_unmarkable(obj)):
+                        found.mark(readable=_has_picture(obj))
             else:
                 printed = [r for r in runs if _prints(r, removed=True) or _has_field(r, removed=True)]
                 if printed:
-                    found.mark(any(not _is_blank(r) for r in printed))
+                    found.mark(any(not _is_blank(r) or any(map(_has_picture, r)) for r in printed))
                     if tag == f"{W}del":
                         found._strike("".join(_words(r, boxes=True) for r in runs))
         moved_away += _count(el, inside, found, hidden)
@@ -210,7 +227,7 @@ def _count_properties(owner: ET.Element, props: ET.Element, found: Changes, hidd
             found.deleted += props.tag != f"{W}pPr"
         elif name.endswith("Change") or name == "cellMerge":
             found.formatting += 1
-            on_words = name == "rPrChange" and owner.tag == f"{W}r" and _prints(owner)
+            on_words = name == "rPrChange" and owner.tag == f"{W}r" and _prints(owner, objects=False)
             if not hidden and (on_words or name == "pPrChange"):
                 found.mark(readable=name == "pPrChange" or not _is_blank(owner))
 
@@ -230,34 +247,59 @@ def _count_paragraph_mark(p: ET.Element, before: tuple, found: Changes, hidden: 
 def _changes_hidden_text(p: ET.Element) -> bool:
     """Whether hidden text was inserted, moved here or reformatted where LibreOffice puts the bar beside it.
 
-    The text takes no room, but there is a bar when something comes before it in the paragraph, or something other than
-    a line break right after it. A page or column break counts as the end of the paragraph.
+    The text takes no room. A line has the bar when it holds such text and something to see, or when the next line
+    starts with such text and this one is empty or has something to see. Hidden text that nobody changed counts as the
+    start of a line too. A page or column break counts as the end of the paragraph.
     """
     changed = {r for added in _additions(p) for r in _runs(added, skip_removed_by=_author(added))}
     changed |= {r for r in _runs(p) if _format_changed(r)}
     if not any(_vanishes(r) for r in changed):
         return False
-    line = "".join(_outline(r, r in changed) for r in _runs(p))
-    return re.search("[sn]h|hs", line) is not None
+    for stretch in "".join(_outline(r, r in changed) for r in _runs(p)).split("|"):
+        lines = stretch.split("n")
+        for line, following in zip(lines, [*lines[1:], ""]):
+            if ("s" in line and "h" in line) or (following.startswith("h") and ("s" in line or not line)):
+                return True
+    return False
 
 
 def _outline(run: ET.Element, changed: bool) -> str:
-    """A letter for each thing in a run: s(een), n(ew line), h(idden and changed), or | for a page or column break."""
-    hidden, outline = _vanishes(run), ""
+    """A letter for each thing in a run: s(een), n(ew line), h(idden and changed), u(nchanged and hidden), or | for a
+    page or column break."""
+    hidden = ("h" if changed else "u") if _vanishes(run) else ""
+    outline = ""
     if _has_field(run, removed=True):
-        outline = "s" if not hidden else "h" if changed else ""
+        outline = hidden or "s"
     elif run.tag == f"{M}r":
         return "s"
     for child in run:
-        if child.tag == f"{W}br" and child.get(f"{W}type") in ("page", "column"):
+        if _is_page_break(child):
             outline += "|"
         elif child.tag in _UNPRINTED or (child.tag in (f"{W}t", f"{W}delText") and not child.text):
             continue
-        elif hidden:
-            outline += "h" if changed else ""
         else:
-            outline += "n" if child.tag in (f"{W}br", f"{W}cr") else "s"
+            outline += hidden or ("n" if child.tag in (f"{W}br", f"{W}cr") else "s")
     return outline
+
+
+def _is_page_break(el: ET.Element) -> bool:
+    return el.tag == f"{W}br" and el.get(f"{W}type") in ("page", "column")
+
+
+def _changes_lone_break(p: ET.Element) -> bool:
+    """Whether a page or column break was inserted or deleted in a paragraph that holds nothing else."""
+    inside = [child for run in _runs(p) for child in run if child.tag not in _UNPRINTED]
+    return (
+        bool(inside)
+        and all(map(_is_page_break, inside))
+        and any(el.tag in (*_ADDED, *_REMOVED) and next(_runs(el), None) is not None for el in p.iter())
+    )
+
+
+def _formats_lone_picture(p: ET.Element) -> bool:
+    """Whether the formatting of a picture's run was changed, and the paragraph holds nothing else."""
+    runs = [r for r in _runs(p) if _outline(r, False)]
+    return len(runs) == 1 and _format_changed(runs[0]) and any(_has_picture(c) and _is_wordless(c) for c in runs[0])
 
 
 def _additions(el: ET.Element) -> Iterator[ET.Element]:
@@ -368,11 +410,13 @@ def _runs(el: ET.Element, skip_removed_by: Optional[str] = None, unmarked: bool 
 
 
 def _is_blank(run: ET.Element) -> bool:
-    """Whether a run holds only spaces, tabs and line breaks."""
+    """Whether a run holds nothing to read: only spaces, tabs, line breaks, and pictures or shapes without words."""
     if run.tag == f"{M}r" or _has_field(run, removed=True):
         return False
     return all(
-        not (c.text or "").strip() if c.tag in (f"{W}t", f"{W}delText") else c.tag in _BLANKS or c.tag in _UNPRINTED
+        not (c.text or "").strip() if c.tag in (f"{W}t", f"{W}delText")
+        else all(map(_is_blank, _runs(c))) if c.tag in _OBJECTS
+        else c.tag in _BLANKS or c.tag in _UNPRINTED
         for c in run
     )
 
@@ -390,8 +434,25 @@ def _has_field(run: ET.Element, removed: bool = False) -> bool:
     return any(child.get(_PRINTS) for child in run) and (removed or not _vanishes(run))
 
 
-def _has_picture(run: ET.Element) -> bool:
-    return any(c.tag in _OBJECTS and next(c.iter(f"{W}txbxContent"), None) is None for c in run)
+def _has_picture(obj: ET.Element) -> bool:
+    """Whether an object is a picture in the line, or a text box with one. In a group of shapes it counts as a shape."""
+    return any(data.get("uri") == _PICTURE for line in obj.iter(f"{WP}inline")
+               for data in line.iterfind(f"{A}graphic/{A}graphicData"))
+
+
+def _floats(obj: ET.Element) -> bool:
+    return next(obj.iter(f"{WP}anchor"), None) is not None
+
+
+def _is_wordless(obj: ET.Element) -> bool:
+    """Whether an object isn't a text box, or is an empty one."""
+    return not any(map(_prints, _runs(obj)))
+
+
+def _is_unmarkable(el: ET.Element) -> bool:
+    """Whether this is a chart or something in the older format. LibreOffice doesn't mark those as a change."""
+    old = el.tag in _OLD_OBJECTS or any(data.get("uri") == _CHART for data in el.iter(f"{A}graphicData"))
+    return el.tag in _OBJECTS and old and _is_wordless(el)
 
 
 def _words(el: ET.Element, boxes: bool = False) -> str:
@@ -410,13 +471,21 @@ def _vanishes(run: ET.Element) -> bool:
     return vanish is not None and vanish.get(f"{W}val", "true") not in _OFF
 
 
-def _prints(run: ET.Element, removed: bool = False) -> bool:
-    """Whether a run can be seen. Hidden text can, once it's deleted or moved away: LibreOffice strikes it through."""
+def _prints(run: ET.Element, removed: bool = False, objects: bool = True) -> bool:
+    """Whether a run can be seen, and so its change. Hidden text can, once it's deleted or moved away: LibreOffice
+    strikes it through. A page break can't, nor can a picture in the older format. objects=False leaves
+    pictures, shapes and text boxes out."""
     if run.tag == f"{M}r":
         return True
     if _vanishes(run) and not removed:
         return False
-    return any(c.tag not in _UNPRINTED and (c.tag not in (f"{W}t", f"{W}delText") or c.text) for c in run)
+    return any(
+        c.tag not in _UNPRINTED
+        and not _is_page_break(c)
+        and not (c.tag in _OBJECTS and (not objects or _is_unmarkable(c)))
+        and (c.tag not in (f"{W}t", f"{W}delText") or c.text)
+        for c in run
+    )
 
 
 # --- .odt

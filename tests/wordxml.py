@@ -18,6 +18,10 @@ from xml.sax.saxutils import escape
 from conftest import NS
 
 OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+CHART = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+DRAWINGML = "http://schemas.openxmlformats.org/drawingml/2006/main"
+MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+WPS = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
 WML = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 HIDE = '<w:revisionView w:markup="0"/>'  # Word's "No Markup", stored in word/settings.xml
 ODD_EVEN = "<w:evenAndOddHeaders/>"
@@ -134,6 +138,79 @@ def picture(name: str, props: str = "") -> str:
         f'<a:blip r:embed="{name}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm>'
         '<a:off x="0" y="0"/><a:ext cx="900000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
         "</pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+    )
+
+
+def shape(floating: bool = True) -> str:
+    """A rectangle the way Word has written it since 2010."""
+    size = '<wp:extent cx="1800000" cy="600000"/>'
+    drawn = (
+        f'<wp:docPr id="{next(_ids)}" name="Shape"/><a:graphic><a:graphicData uri="{WPS}"><wps:wsp xmlns:wps="{WPS}">'
+        '<wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1800000" cy="600000"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="9525"><a:solidFill><a:srgbClr val="000000"/>'
+        "</a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>"
+    )
+    placed = (
+        '<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="2" behindDoc="0" locked="0" '
+        'layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column">'
+        "<wp:posOffset>900000</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\">"
+        f"<wp:posOffset>300000</wp:posOffset></wp:positionV>{size}<wp:wrapNone/>{drawn}</wp:anchor>"
+        if floating else f"<wp:inline>{size}{drawn}</wp:inline>"
+    )
+    return (
+        f'<w:r><mc:AlternateContent xmlns:mc="{MC}"><mc:Choice Requires="wps"><w:drawing>{placed}</w:drawing>'
+        "</mc:Choice><mc:Fallback/></mc:AlternateContent></w:r>"
+    )
+
+
+def chart() -> str:
+    """The place of a chart in the line. Its data comes from add_chart."""
+    return (
+        f'<w:r><w:drawing><wp:inline><wp:extent cx="2400000" cy="1200000"/><wp:docPr id="{next(_ids)}" name="Chart"/>'
+        f'<a:graphic><a:graphicData uri="{CHART}"><c:chart xmlns:c="{CHART}" r:id="rIdChart"/></a:graphicData>'
+        "</a:graphic></wp:inline></w:drawing></w:r>"
+    )
+
+
+def add_chart(path: Path) -> Path:
+    """Put a grey column chart of three numbers behind chart()."""
+    def points(values) -> str:
+        return f'<c:ptCount val="{len(values)}"/>' + "".join(
+            f'<c:pt idx="{i}"><c:v>{v}</c:v></c:pt>' for i, v in enumerate(values))
+
+    def axis(kind: str, number: int, side: str) -> str:
+        return (f'<c:{kind}><c:axId val="{number}"/><c:scaling><c:orientation val="minMax"/></c:scaling>'
+                f'<c:axPos val="{side}"/><c:crossAx val="{3 - number}"/></c:{kind}>')
+
+    data = (
+        f'<?xml version="1.0" encoding="UTF-8"?><c:chartSpace xmlns:c="{CHART}" xmlns:a="{DRAWINGML}">'
+        '<c:chart><c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>'
+        '<c:ser><c:idx val="0"/><c:order val="0"/><c:spPr><a:solidFill><a:srgbClr val="808080"/></a:solidFill></c:spPr>'
+        f'<c:cat><c:strRef><c:f>S!A1:A3</c:f><c:strCache>{points(["tea", "oat", "rye"])}</c:strCache></c:strRef>'
+        "</c:cat>"
+        f"<c:val><c:numRef><c:f>S!B1:B3</c:f><c:numCache>{points([3, 5, 4])}</c:numCache></c:numRef></c:val></c:ser>"
+        f'<c:axId val="1"/><c:axId val="2"/></c:barChart>{axis("catAx", 1, "b")}{axis("valAx", 2, "l")}'
+        "</c:plotArea></c:chart></c:chartSpace>"
+    )
+    kind = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+
+    def link(name: str, xml: str) -> str:
+        if name == "word/_rels/document.xml.rels":
+            target = f'<Relationship Id="rIdChart" Type="{OFFICE}/chart" Target="charts/chart1.xml"/>'
+            return xml.replace("</Relationships>", f"{target}</Relationships>")
+        if name == "[Content_Types].xml":
+            part = f'<Override PartName="/word/charts/chart1.xml" ContentType="{kind}"/>'
+            return xml.replace("</Types>", f"{part}</Types>")
+        return xml
+
+    return change_parts(path, link, add={"word/charts/chart1.xml": data})
+
+
+def old_picture(name: str) -> str:
+    """A picture the way Word wrote it before 2007, and still writes the preview of an embedded object."""
+    return (
+        f'<w:r><w:pict><v:shape id="old{next(_ids)}" type="#_x0000_t75" style="width:70pt;height:70pt">'
+        f'<v:imagedata r:id="{name}"/></v:shape></w:pict></w:r>'
     )
 
 

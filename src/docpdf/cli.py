@@ -379,33 +379,40 @@ def _report_changes(result: Result, changes: Changes) -> None:
             if changes.struck
             else "the PDF shows them in colour, with bars in the margin"
             if changes.readable
-            else "the PDF shows them only as bars in the margin or underlines: they're to spaces, paragraph marks or "
-            "hidden text, not to words you can read"
+            else "the PDF shows those to pictures, spaces, breaks, paragraph marks or hidden text as bars in the "
+            "margin or underlines"
         )
         result.warnings.append(
             f"This document has tracked changes, and {how}. For a clean copy, accept or reject the changes "
             "in the document, then convert again."
         )
         result.problems.append("tracked changes are shown")
+    opening = (
+        "This document hides its tracked changes, but the PDF still shows"
+        if changes.hidden
+        else "This document has tracked changes, and the PDF shows"
+    )
+    if changes.kept_object:
+        result.warnings.append(
+            f"{opening} a deleted or moved picture, chart or other object as if it were still there. Accept or "
+            "reject the changes in the document, then convert again."
+        )
+        result.problems.append("a deleted picture or object is shown")
     if changes.kept:
         example = f' (for example "{changes.kept_text}")' if changes.kept_text else ""
-        opening = (
-            "This document hides its tracked changes, but the PDF still shows"
-            if changes.hidden
-            else "This document has tracked changes, and the PDF shows"
-        )
         result.warnings.append(
             f"{opening} some deleted text as normal text{example}. Accept or reject the changes in the document, "
             "then convert again."
         )
         result.problems.append("deleted text is shown as normal text")
-    if changes.unsure and not changes.marked and not changes.kept:
+    kept = changes.kept or changes.kept_object
+    if changes.unsure and not changes.readable and not kept:
         result.warnings.append(
             "This document has tracked changes in a header or footer, and docpdf can't tell whether the PDF shows "
             "them. Look at the pages, or accept or reject the changes in the document, then convert again."
         )
         result.problems.append("tracked changes may be shown")
-    elif not changes.marked and not changes.kept:
+    elif not changes.marked and not kept:
         result.notes.append(
             "This document has tracked changes, and its settings hide them: the PDF should read as if they were "
             "accepted."
