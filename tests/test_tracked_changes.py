@@ -29,6 +29,8 @@ Case = namedtuple("Case", "document counts shown hidden gone example", defaults=
 LOGO, OLD_LOGO = png(200, 30, 30), png(30, 30, 200)
 OLD, NEW = "1,200 dollars", "950 dollars"
 VANISH, VANISH_OFF = "<w:vanish/>", '<w:vanish w:val="0"/>'
+QUIET = f"<w:ins {mark()}>{run('Rebate', VANISH)}</w:ins>"
+PAGE, LINE = '<w:r><w:br w:type="page"/></w:r>', "<w:r><w:br/></w:r>"
 FROM, TO = moved("The gate stays shut at night.")
 FEE = para(run("The fee is "), deleted(OLD), inserted(NEW), run(" per month."))
 
@@ -55,6 +57,15 @@ CASES = {
     "a split paragraph": Case(
         dict(body=para(run("First half."), props=f"<w:rPr><w:ins {mark()}/></w:rPr>") + text("Second half.")),
         (1, 0, 0, 0), SHOWN),
+    "an inserted space": Case(dict(body=para(run("Two"), inserted(" "), run("three."))), (1, 0, 0, 0), SHOWN),
+    "an inserted space at the end of a boxed line": Case(
+        dict(body=para(run("Beside the box."), text_box(para(run("Pool"), inserted(" "))))), (1, 0, 0, 0), SHOWN),
+    "an inserted tab": Case(
+        dict(body=para(run("Two"), f"<w:ins {mark()}><w:r><w:tab/></w:r></w:ins>", run("three."))),
+        (1, 0, 0, 0), SHOWN),
+    "a deleted space": Case(dict(body=para(run("Two "), deleted(" "), run("three."))), (0, 1, 0, 0), SHOWN),
+    "a space and a word": Case(
+        dict(body=para(run("Two"), inserted(" "), run("three"), inserted(" four"), run("."))), (2, 0, 0, 0), SHOWN),
     "a moved sentence": Case(dict(body=para(FROM) + text("In between.") + para(TO)), (0, 0, 1, 0), SHOWN),
     "deleted in another person's insertion": Case(
         dict(body=para(run("The fee is "), f'<w:ins {mark("Ann")}>{deleted("two hundred pearls", "Bob")}</w:ins>',
@@ -109,7 +120,7 @@ CASES = {
         dict(body=para(run("Page "), f'<w:ins {mark()}>{field("PAGE")}</w:ins>')), (1, 0, 0, 0), SHOWN),
     "an inserted page number in hidden text": Case(
         dict(body=para(run("Page "), f'<w:ins {mark()}>{field("PAGE")}</w:ins>'.replace(
-            "<w:r>", f"<w:r><w:rPr>{VANISH}</w:rPr>"))), (1, 0, 0, 0), NOTHING),
+            "<w:r>", f"<w:r><w:rPr>{VANISH}</w:rPr>"))), (1, 0, 0, 0), SHOWN),
     "a page number inserted and deleted by one person": Case(
         dict(body=para(run("Page "), f'<w:ins {mark()}>{deletion(field("PAGE", tag="delInstrText"))}</w:ins>')),
         (1, 1, 0, 0), KEPT, KEPT),
@@ -182,7 +193,30 @@ CASES = {
         dict(body=para(run("The fee is "), f"<w:moveFrom {mark()}>{run(OLD, VANISH)}</w:moveFrom>", run(" per month."))),
         (0, 0, 1, 0), SHOWN, gone=OLD),
     "hidden text inserted": Case(
-        dict(body=para(run("Open."), f"<w:ins {mark()}>{run('Rebate', VANISH)}</w:ins>")), (1, 0, 0, 0), NOTHING),
+        dict(body=para(run("Open."), f"<w:ins {mark()}>{run('Rebate', VANISH)}</w:ins>")), (1, 0, 0, 0), SHOWN),
+    "hidden text inserted on its own": Case(
+        dict(body=text("Open.") + para(f"<w:ins {mark()}>{run('Rebate', VANISH)}</w:ins>")), (1, 0, 0, 0), NOTHING),
+    "hidden text inserted beside a page number": Case(
+        dict(body=text("Open.") + para(field("PAGE"), f"<w:ins {mark()}>{run('Rebate', VANISH)}</w:ins>")),
+        (1, 0, 0, 0), SHOWN),
+    "hidden text inserted beside other hidden text": Case(
+        dict(body=para(run("Open.", VANISH), f"<w:ins {mark()}>{run('Rebate', VANISH)}</w:ins>") + text("Shut.")),
+        (1, 0, 0, 0), NOTHING),
+    **{f"hidden text inserted, {name}": Case(dict(body=para(*parts) + text("Shut.")), (1, 0, 0, 0), shown)
+       for name, parts, shown in [
+           ("then a page break", (run("Open."), QUIET, PAGE), SHOWN),
+           ("after a page break", (run("Open."), PAGE, QUIET), NOTHING),
+           ("after a page break and before words", (run("Open."), PAGE, QUIET, run("Daily.")), SHOWN),
+           ("after a column break", (run("Open."), PAGE.replace("page", "column"), QUIET), NOTHING),
+           ("after a line break", (LINE, QUIET), SHOWN),
+           ("before a line break", (QUIET, LINE, run("Open.")), NOTHING)]},
+    "hidden text moved here": Case(
+        dict(body=para(run("Open."), TO.replace("<w:r>", f"<w:r><w:rPr>{VANISH}</w:rPr>"))), (0, 0, 1, 0), SHOWN),
+    "hidden text in bold": Case(
+        dict(body=para(run("Open."), run("Rebate", VANISH + formatted()))), (0, 0, 0, 1), SHOWN),
+    "text made hidden": Case(
+        dict(body=para(run("Open."), run("Rebate", f"{VANISH}<w:rPrChange {mark()}><w:rPr/></w:rPrChange>"))),
+        (0, 0, 0, 1), SHOWN),
     "inserted text that isn't hidden after all": Case(
         dict(body=para(run("Open."), f"<w:ins {mark()}>{run('Rebate', VANISH_OFF)}</w:ins>")), (1, 0, 0, 0), SHOWN),
     "hidden text inserted and deleted by one person": Case(
@@ -190,6 +224,15 @@ CASES = {
     "a deleted, reformatted picture": Case(
         dict(body=para(run("Logos "), picture("rIdNew"), deletion(picture("rIdOld", formatted()), "Bob")),
              pictures={"rIdNew": LOGO, "rIdOld": OLD_LOGO}), (0, 1, 0, 1), SHOWN),
+}
+
+# What the page shows of these is a bar in the margin or an underlined space, and docpdf says so.
+NO_WORDS = {
+    "a split paragraph", "an inserted space", "an inserted space at the end of a boxed line", "an inserted tab",
+    "a deleted space", "an inserted page number in hidden text", "hidden text inserted",
+    "hidden text inserted beside a page number", "hidden text inserted, then a page break",
+    "hidden text inserted, after a page break and before words", "hidden text inserted, after a line break",
+    "hidden text moved here", "hidden text in bold", "text made hidden",
 }
 
 # Hidden deletions whose formatting was changed too, with a word of each. LibreOffice 26 prints them as ordinary words,
@@ -283,13 +326,18 @@ def check(case, result, pdf, expected, counts, hidden):
 
 @pytest.mark.parametrize("name", CASES)
 def test_word_document_shows_its_changes(converted, name):
+    from pypdf import PdfReader
+
     result, pdf = converted[name, False, ".docx"]
     case = CASES[name]
     check(case, result, pdf, case.shown, case.counts, False)
-    # LibreOffice marks changed words in colour, so the page itself says whether anything is marked. A paragraph
-    # split in two gets only the bar in the margin, and in LibreOffice 24.2 so does a centred one.
-    marked = bars(pdf) if name in ("a split paragraph", "a centred paragraph") else colours(pdf)
-    assert bool(marked) is (case.shown == SHOWN)
+    # LibreOffice puts a bar in the margin beside every change it marks, and marks changed words in colour, so the
+    # page itself says whether anything is marked. In LibreOffice 24.2 a centred paragraph gets only the bar.
+    pages = range(len(PdfReader(str(pdf)).pages))
+    assert any(bars(pdf, n) or colours(pdf, n) for n in pages) is (case.shown == SHOWN)
+    if case.shown == SHOWN:
+        assert ("not to words you can read" in result.warnings[0]) is (name in NO_WORDS)
+        assert colours(pdf) or name in NO_WORDS or name == "a centred paragraph"
 
 
 @pytest.mark.parametrize("name", CASES)

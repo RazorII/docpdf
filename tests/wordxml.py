@@ -230,20 +230,20 @@ def as_odt(libreoffice, profile: Path, out: Path, documents: List[Path]) -> List
     return made
 
 
-def colours(pdf: Path) -> List[str]:
-    """The fill and line colours on the first page that aren't black, white or grey."""
+def colours(pdf: Path, page: int = 0) -> List[str]:
+    """The fill and line colours on a page (the first one by default) that aren't black, white or grey."""
     from pypdf import PdfReader
 
-    data = PdfReader(str(pdf)).pages[0].get_contents().get_data().decode("latin-1")
+    data = PdfReader(str(pdf)).pages[page].get_contents().get_data().decode("latin-1")
     found = {m for m in re.findall(r"([\d.]+ [\d.]+ [\d.]+) (?:rg|RG)", data) if len(set(m.split())) > 1}
     return sorted(found)
 
 
-def bars(pdf: Path) -> int:
-    """How many lines of the first page have LibreOffice's bar in the margin: a thin upright line."""
+def bars(pdf: Path, page: int = 0) -> int:
+    """How many lines of a page (the first one by default) have LibreOffice's bar in the margin: a thin upright line."""
     from pypdf import PdfReader
 
-    data = PdfReader(str(pdf)).pages[0].get_contents().get_data().decode("latin-1")
+    data = PdfReader(str(pdf)).pages[page].get_contents().get_data().decode("latin-1")
     return len(re.findall(r"^([\d.]+) [\d.]+ m \1 [\d.]+ l S$", data, re.M))
 
 

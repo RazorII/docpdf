@@ -367,6 +367,9 @@ def _report_changes(result: Result, changes: Changes) -> None:
             f'(for example "{changes.struck}")'
             if changes.struck
             else "the PDF shows them in colour, with bars in the margin"
+            if changes.readable
+            else "the PDF shows them only as bars in the margin or underlines: they're to spaces, paragraph marks or "
+            "hidden text, not to words you can read"
         )
         result.warnings.append(
             f"This document has tracked changes, and {how}. For a clean copy, accept or reject the changes "
