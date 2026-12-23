@@ -4,6 +4,7 @@
     bench_corpus.py fetch DIR [--base URL]                 download the documents, each checked against its SHA-256
     bench_corpus.py run DIR --out FILE [--command CMD] [--jobs N] [--limit N] [--gate S] [--series CSV]
                     [--sensors CMD --sensors-label TEXT]   convert them all and write the run file
+    bench_corpus.py again DIR FILE [--command CMD]         give the failed documents of an untimed run a second try
     bench_corpus.py show FILE                              print a run file's figures
     bench_corpus.py publish FILE [--root REPO]             put a run into docs/benchmarks and redraw the pages
     bench_corpus.py conditions --check [--root REPO]       exit 1 when the page's Test conditions are out of date
@@ -15,9 +16,11 @@ keep them in a folder of their own. A run file holds file names, counts and seco
 CMD is the docpdf to measure ("docpdf" by default), so an older version can be measured on the same documents. One
 document is converted at a time, in a process of its own, and timed from start to exit; one conversion before the clock
 starts keeps LibreOffice's first start out of it. --jobs converts several at once, and then nothing is timed. A
-document that fails or takes over five minutes counts as a failure and is never dropped. A run stops when a document
-isn't the listed one, and is void when docpdf or LibreOffice changed under it. Only a run over the whole list can be
-published.
+document that fails or takes over five minutes counts as a failure and is never dropped; what docpdf said about it is
+printed and not kept. On a busy computer a failure can be the computer's: again converts the failed documents of an
+untimed run once more, one at a time, and marks them in the run file. A timed run gets no second try. A run stops when
+a document isn't the listed one, and is void when docpdf or LibreOffice changed under it. Only a run over the whole
+list can be published.
 
 Needs Python 3.10 and, for the Test conditions, macOS on Apple silicon. Temperatures and power need a sensor reader:
 --sensors, see scripts/bench_conditions.py. The label is what the published run calls it, instead of the command.
@@ -125,11 +128,15 @@ def convert(command: list, source: Path, out: Path) -> dict:
             capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT + GRACE, stdin=subprocess.DEVNULL,
         )
         result = json.loads(done.stdout)["results"][0]
+        said = result.get("error")
     except subprocess.TimeoutExpired:
-        result = {"ok": False, "failed": "docpdf hung"}
+        result, said = {"ok": False, "failed": "docpdf hung"}, None
     except (ValueError, KeyError, IndexError):
-        result = {"ok": False, "failed": "no result"}
+        result, said = {"ok": False, "failed": "no result"}, done.stderr.strip()[-500:]
     result["seconds"] = time.monotonic() - began
+    if not result.get("ok"):
+        why = ": ".join(filter(None, (result.get("failed"), said))) or "docpdf didn't say why"
+        print(f"{source.name} failed after {result['seconds']:.0f} s: {why}", file=sys.stderr, flush=True)
     return result
 
 
@@ -188,6 +195,28 @@ def tool(command: list) -> dict:
     return {"docpdf": version, "libreoffice": office["version"]}
 
 
+def not_as_listed(folder: Path, rows: list) -> int:
+    """How many documents are missing or aren't the listed ones."""
+    wrong = [r["name"] for r in rows if not (folder / r["name"]).is_file() or sha256(folder / r["name"]) != r["sha256"]]
+    if wrong:
+        print(f"{len(wrong)} of {len(rows)} documents aren't in {folder} as listed: run fetch first", file=sys.stderr)
+    return len(wrong)
+
+
+def one(command: list, folder: Path, row: dict, pdfs: Path, timed: bool) -> dict:
+    result = convert(command, folder / row["name"], pdfs)
+    for made in pdfs.glob(Path(row["name"]).stem + ".pdf"):
+        made.unlink()
+    return record(row, result, timed)
+
+
+def write(kept: dict, records: list, out: Path) -> int:
+    kept["figures"] = figures(records)
+    kept["documents"] = records
+    out.write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return show(out)
+
+
 def run(folder: Path, out: Path, command: list, listing: Path, limit: int | None = None, jobs: int = 1,
         gate: float | None = None, series: Path | None = None, sensors: str | None = None,
         sensors_label: str | None = None) -> int:
@@ -197,9 +226,7 @@ def run(folder: Path, out: Path, command: list, listing: Path, limit: int | None
               file=sys.stderr)
         return 2
     rows = documents(listing)[:limit]
-    wrong = [r["name"] for r in rows if not (folder / r["name"]).is_file() or sha256(folder / r["name"]) != r["sha256"]]
-    if wrong:
-        print(f"{len(wrong)} of {len(rows)} documents aren't in {folder} as listed: run fetch first", file=sys.stderr)
+    if not_as_listed(folder, rows):
         return 2
     timed = jobs == 1
     machine = bench_conditions.machine()
@@ -207,12 +234,6 @@ def run(folder: Path, out: Path, command: list, listing: Path, limit: int | None
             "date": str(datetime.date.today()), "tool": tool(command),
             "machine": {k: machine.get(k) for k in ("name", "chip", "memory_gb")}}
     with tempfile.TemporaryDirectory(prefix="docpdf-bench-") as pdfs:
-        def one(row: dict) -> dict:
-            result = convert(command, folder / row["name"], Path(pdfs))
-            for made in Path(pdfs).glob(Path(row["name"]).stem + ".pdf"):
-                made.unlink()
-            return record(row, result, timed)
-
         if timed:
             convert(command, folder / rows[0]["name"], Path(pdfs))
             recorder = bench_conditions.Recorder(series=str(series) if series else None, sensors=sensors,
@@ -222,19 +243,36 @@ def run(folder: Path, out: Path, command: list, listing: Path, limit: int | None
             else:
                 recorder.baseline(30)
             with recorder:
-                records = [one(row) for row in rows]
+                records = [one(command, folder, row, Path(pdfs), timed) for row in rows]
             kept["conditions"] = recorder.result(work={"documents": len(rows)})
         else:
             with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-                records = list(pool.map(one, rows))
+                records = list(pool.map(lambda row: one(command, folder, row, Path(pdfs), timed), rows))
     if tool(command) != kept["tool"]:
         print(f"docpdf or LibreOffice changed during the run: {kept['tool']} became {tool(command)}. Nothing kept.",
               file=sys.stderr)
         return 1
-    kept["figures"] = figures(records)
-    kept["documents"] = records
-    out.write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    return show(out)
+    return write(kept, records, out)
+
+
+def again(folder: Path, path: Path, command: list, listing: Path) -> int:
+    """One more try for each failed document of an untimed run. A document gets a second try and never a third."""
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    if "conditions" in kept:
+        print(f"{path} is a timed run: its failures stay", file=sys.stderr)
+        return 2
+    if kept["list_sha256"] != sha256(listing) or kept["tool"] != tool(command):
+        print(f"{path} was made with another list, docpdf or LibreOffice: its failures stay", file=sys.stderr)
+        return 2
+    records = kept["documents"]
+    failed = {r["document"] for r in records if "failed" in r and "tries" not in r}
+    rows = {r["name"]: r for r in documents(listing) if r["name"] in failed}
+    if not_as_listed(folder, list(rows.values())):
+        return 2
+    with tempfile.TemporaryDirectory(prefix="docpdf-bench-") as pdfs:
+        records = [dict(one(command, folder, rows[r["document"]], Path(pdfs), False), tries=2)
+                   if r["document"] in rows else r for r in records]
+    return write(kept, records, path)
 
 
 def show(path: Path) -> int:
@@ -242,6 +280,9 @@ def show(path: Path) -> int:
     print(f"docpdf {kept['tool']['docpdf']}, LibreOffice {kept['tool']['libreoffice']}, {kept['date']}")
     for name, value in kept["figures"].items():
         print(f"{value!s:>8}  {METRICS[name][0] if name in METRICS else name.replace('_', ' ')}")
+    second = sum("tries" in r for r in kept["documents"])
+    if second:
+        print(f"{second:>8}  documents had a second try")
     for reason in kept.get("conditions", {}).get("not_clean") or []:
         print(f"not clean: {reason}")
     return 0
@@ -344,6 +385,10 @@ def main(argv: list | None = None) -> int:
     p.add_argument("--series", type=Path)
     p.add_argument("--sensors", metavar="CMD", help="reads temperatures and power")
     p.add_argument("--sensors-label", metavar="TEXT", help="what the run file calls the reader")
+    p = verbs.add_parser("again")
+    p.add_argument("folder", type=Path)
+    p.add_argument("file", type=Path)
+    p.add_argument("--command", default="docpdf")
     verbs.add_parser("show").add_argument("file", type=Path)
     p = verbs.add_parser("publish")
     p.add_argument("file", type=Path)
@@ -357,6 +402,8 @@ def main(argv: list | None = None) -> int:
     if args.verb == "run":
         return run(args.folder, args.out, shlex.split(args.command), args.list, args.limit, args.jobs, args.gate,
                    args.series, args.sensors, args.sensors_label)
+    if args.verb == "again":
+        return again(args.folder, args.file, shlex.split(args.command), args.list)
     if args.verb == "show":
         return show(args.file)
     if args.verb == "publish":

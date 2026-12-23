@@ -29,6 +29,9 @@ else:
     with open(Path(__file__).with_name("calls"), "a") as calls:
         print(*args, file=calls)
     said = json.loads(Path(args[-1]).read_text())
+    fails = Path(__file__).with_name("fails")
+    if fails.exists() and Path(args[-1]).name in fails.read_text().split():
+        said = {"ok": False, "error": "a busy computer"}
     if said == "hang":
         time.sleep(30)
     if said == "update":
@@ -130,7 +133,7 @@ def test_two_documents_with_one_name_are_refused(corpus):
         bench_corpus.documents(listing)
 
 
-def test_a_run_counts_against_word_and_drops_nothing(corpus, tmp_path):
+def test_a_run_counts_against_word_and_drops_nothing(corpus, tmp_path, capsys):
     source, _, listing, command = corpus
     out = tmp_path / "run.json"
     assert bench_corpus.run(source, out, command, listing, jobs=2) == 0
@@ -148,6 +151,49 @@ def test_a_run_counts_against_word_and_drops_nothing(corpus, tmp_path):
         "seconds": None,  # several at once: not timed
     }
     assert not any("seconds" in r for r in kept["documents"])
+    told = capsys.readouterr().err  # why a document failed is printed, since the run file doesn't keep it
+    assert WORDS in told and "crashed.docx failed" in told and "no result: no JSON" in told
+
+
+def test_a_failed_document_gets_one_second_try(corpus, tmp_path, capsys):
+    source, _, listing, command = corpus
+    out, fails = tmp_path / "run.json", tmp_path / "fails"
+    fails.write_text("same.docx failed.docx")  # same.docx fails only while this says so
+    assert bench_corpus.run(source, out, command, listing, jobs=2) == 0
+    before = json.loads(out.read_text(encoding="utf-8"))
+    assert before["figures"]["failed"] == 4
+    fails.unlink()
+    (tmp_path / "calls").unlink()
+    assert bench_corpus.main(["--list", str(listing), "again", str(source), str(out), "--command",
+                              " ".join(command)]) == 0
+    after = json.loads(out.read_text(encoding="utf-8"))
+    assert [r["document"] for r in after["documents"]] == list(DOCUMENTS)
+    second = {r["document"]: r for r in after["documents"] if r.get("tries") == 2}
+    assert set(second) == {"same.docx", "failed.docx", "crashed.docx", "odd result.docx"}
+    assert second["same.docx"]["pages"] == 3 and "failed" in second["failed.docx"]
+    assert after["figures"]["failed"] == 3 and after["figures"]["same_pages"] == 28.6
+    assert [r for r in after["documents"] if "tries" not in r] == [
+        r for r in before["documents"] if "failed" not in r]
+    assert len((tmp_path / "calls").read_text().splitlines()) == 4 and "second try" in capsys.readouterr().out
+    assert bench_corpus.again(source, out, command, listing) == 0  # never a third
+    assert len((tmp_path / "calls").read_text().splitlines()) == 4
+
+
+@pytest.mark.parametrize("why", ["timed", "another LibreOffice", "another list", "a changed document"])
+def test_no_second_try_that_would_mix_two_runs(corpus, tmp_path, monkeypatch, why):
+    source, _, listing, command = corpus
+    monkeypatch.setattr(bench_corpus.bench_conditions, "Recorder", FakeRecorder)
+    out = tmp_path / "run.json"
+    assert bench_corpus.run(source, out, command, listing, jobs=1 if why == "timed" else 2) == 0
+    before = out.read_bytes()
+    if why == "another LibreOffice":
+        (tmp_path / "libreoffice").write_text("26.8.4")
+    elif why == "another list":
+        add(corpus, "new.docx", said(1))
+    elif why == "a changed document":
+        (source / "failed.docx").write_text(json.dumps(said(1)), encoding="utf-8")
+    assert bench_corpus.again(source, out, command, listing) == 2
+    assert out.read_bytes() == before
 
 
 def test_a_missing_or_changed_document_stops_the_run(corpus, tmp_path, capsys):
