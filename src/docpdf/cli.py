@@ -90,6 +90,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--engines", action="store_true", help="list the converters found on this computer")
     parser.add_argument("--version", action="version", version=f"docpdf {__version__}")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        # Windows gives a pipe or a file an old encoding without most characters. One of them mustn't stop the run.
+        sys.stdout.reconfigure(errors="backslashreplace")
 
     if args.engines:
         return _list_engines(args.json)

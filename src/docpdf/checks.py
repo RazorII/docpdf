@@ -8,15 +8,15 @@ is going to be printed, signed or sent:
 * Font substitution. The fonts the document asks for are compared with the
   fonts embedded in the PDF. A font in the PDF that the document never asked
   for means the converter couldn't find one and swapped in a lookalike, which
-  changes line breaks, spacing and often the page count. If all it draws is a
-  symbol or two that the document's font doesn't have, it's only worth a note.
+  changes line breaks, spacing and often the page count. If all it draws is
+  symbols that text fonts often lack, such as a check box, it's only worth a
+  note.
 """
 
 from __future__ import annotations
 
 import re
 import sys
-import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -250,20 +250,25 @@ def _characters(font) -> Optional[str]:
     return "".join(found) or None
 
 
-def is_only_symbols(characters: Optional[str]) -> bool:
-    """Whether these are all symbols, punctuation and spaces, so a font that draws nothing else moves no words.
+# Arrows, maths, circled numbers, shapes, check boxes, stars and emoji: what a text font often lacks. Not the lines and
+# blocks that tables are drawn with, and not braille, where the width of each character counts.
+_SYMBOLS = re.compile("[\u2190-\u24ff\u25a0-\u27ff\u2900-\u2bff\U0001f000-\U0001faff]")
+_EMOJI_PARTS = "\u200d\ufe0e\ufe0f"  # they join emoji or choose how they look, and draw nothing
 
-    Private-use characters aren't: they're the icons of fonts such as Wingdings, and another font has others there.
+
+def is_only_symbols(characters: Optional[str]) -> bool:
+    """Whether these are all symbols that a text font often lacks, so a font that draws nothing else moves no words.
+
+    LibreOffice takes only the characters a font doesn't have from another one, never a space or plain punctuation. So
+    a font that draws those stands in for one that's missing altogether, even when it draws no letter: signature lines
+    move, and the section sign of a missing Wingdings was a square bullet.
     """
-    return bool(characters) and all(
-        unicodedata.category(c)[0] in "SPZ" or unicodedata.category(c) in ("No", "Cf") for c in characters
-    )
+    seen = [c for c in characters or "" if c not in _EMOJI_PARTS]
+    return bool(seen) and all(_SYMBOLS.match(c) for c in seen)
 
 
 def symbols_note(font: str, characters: str) -> str:
-    seen = [c for c in characters if unicodedata.category(c)[0] != "Z" and unicodedata.category(c) != "Cf"]
-    if not seen:
-        return f"Some spaces come from {font}, a font the document doesn't ask for. No words are affected."
+    seen = [c for c in characters if c not in _EMOJI_PARTS]
     more = len(seen) - 5
     shown = " ".join(seen[:5]) + (f" and {more} more" if more > 0 else "")
     return (

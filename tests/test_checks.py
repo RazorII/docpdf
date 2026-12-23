@@ -152,25 +152,30 @@ def test_the_characters_each_font_draws(tmp_path):
         ("FAAAAA+Ranges", "1 beginbfrange\n<01> <05> <0041>\nendbfrange"),
         ("GAAAAA+Broken", "1 beginbfchar\n<01> <D800>\nendbfchar"),
         ("HAAAAA+Half", bfchar("\u2610")), ("IAAAAA+Half", None),
+        ("JAAAAA+Both", bfchar("\u2610") + "\n1 beginbfrange\n<02> <05> <0041>\nendbfrange"),
     ))
-    assert info.fonts == {"Georgia", "AppleSymbols", "NoTable", "Ranges", "Broken", "Half"}
+    assert info.fonts == {"Georgia", "AppleSymbols", "NoTable", "Ranges", "Broken", "Half", "Both"}
     assert info.drawn == {"Georgia": "The g", "AppleSymbols": "\u2610 \u2605\U0001f600", "NoTable": None,
-                          "Ranges": None, "Broken": None, "Half": None}
+                          "Ranges": None, "Broken": None, "Half": None, "Both": None}
 
 
 def test_symbols_and_nothing_else():
-    for characters in ("\u2610", "\u2605 \u2192", "\u2022", "\u00bd", " ", "\u3000", "\U0001f600"):
+    for characters in ("\u2610", "\u2605\u2192", "\u2200", "\u2460", "\U0001f600", "\u2714\ufe0f\u2764"):
         assert is_only_symbols(characters), characters
     # Words, digits, and the icons of a font like Wingdings, which are other icons in another font
-    for characters in ("a", "\u2610a", "7", "\u5c71", "\u0e1b", "\uf0a8", "\u2610\uf0a8", "", None):
+    for characters in ("a", "\u2610a", "7", "\u5c71", "\u0e1b", "\uf0a8", "\u2610\uf0a8", "", None, "\ufe0f"):
+        assert not is_only_symbols(characters), characters
+    # What every text font has: another font draws it only when the document's own is missing. And the lines and dots
+    # whose width counts.
+    for characters in (" ", "\u2610 ", "_", ".", "\u00a7\"", "*!$", "\u2022", "\u2013", "\u00bd",
+                       "\u3002", "\u2500", "\u2588", "\u2801"):
         assert not is_only_symbols(characters), characters
 
 
 def test_the_note_about_symbols_names_them():
-    assert symbols_note("AppleSymbols", "\u2610 ").startswith("AppleSymbols stands in for \u2610, because")
+    assert symbols_note("AppleSymbols", "\u2610\ufe0f").startswith("AppleSymbols stands in for \u2610, because")
     six = "\u2605\u2606\u2660\u2663\u2665\u2666"
     assert "\u2605 \u2606 \u2660 \u2663 \u2665 and 1 more, because" in symbols_note("X", six)
-    assert symbols_note("X", " \u3000").startswith("Some spaces come from X")
 
 
 def _add_part(path, name, xml):

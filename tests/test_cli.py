@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -91,15 +92,26 @@ def test_a_symbol_from_another_font_is_a_note_not_a_swap(tmp_path, capsys, libre
     assert len([n for n in r["notes"] if "stands in for" in n]) == len(r["symbol_fonts"])
 
 
-def test_one_word_in_a_missing_font_is_still_a_swap(tmp_path, capsys, libreoffice):
+@pytest.mark.parametrize("words", ["Lantern", "_" * 40, " " * 40 + "900", "\u00a7"])
+def test_a_little_text_in_a_missing_font_is_still_a_swap(tmp_path, capsys, libreoffice, words):
+    # A line to sign on and a gap have another width in another font, and a sign can be another picture.
     missing = '<w:rFonts w:ascii="Docpdf Nonexistent Sans" w:hAnsi="Docpdf Nonexistent Sans"/>'
-    body = wordxml.para(wordxml.run("The gate stays open. "), wordxml.run("Lantern", missing))
+    body = wordxml.para(wordxml.run("The gate stays open. "), wordxml.run(words, missing))
     doc = wordxml.docx(tmp_path / "word.docx", body)
     wordxml.change_parts(doc, lambda name, xml: xml.replace("Liberation Serif", "Liberation Mono"))
     code, data = run_json(["--strict", doc], capsys)
     r = data["results"][0]
     assert code == cli.EXIT_CHECK, r
     assert r["unexpected_fonts"] and r["symbol_fonts"] == []
+
+
+def test_a_character_the_terminal_lacks_stops_nothing(tmp_path, libreoffice):
+    # Windows gives a pipe an encoding without the check box that the note names.
+    docs = [make_docx(tmp_path / f"{n}.docx", ["\u2610 Yes"], font="Liberation Serif") for n in ("one", "two")]
+    done = subprocess.run([sys.executable, "-m", "docpdf", *map(str, docs)], capture_output=True, text=True,
+                          env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+    assert done.returncode == cli.EXIT_OK, done.stderr
+    assert "\\u2610" in done.stdout and "two.pdf" in done.stdout
 
 
 def test_calibri_stand_in_is_a_note_not_a_warning(tmp_path, capsys, libreoffice):
