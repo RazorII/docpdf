@@ -15,7 +15,9 @@ keep them in a folder of their own. A run file holds file names, counts and seco
 CMD is the docpdf to measure ("docpdf" by default), so an older version can be measured on the same documents. One
 document is converted at a time, in a process of its own, and timed from start to exit; one conversion before the clock
 starts keeps LibreOffice's first start out of it. --jobs converts several at once, and then nothing is timed. A
-document that fails or takes over five minutes counts as a failure and is never dropped.
+document that fails or takes over five minutes counts as a failure and is never dropped. A run stops when a document
+isn't the listed one, and is void when docpdf or LibreOffice changed under it. Only a run over the whole list can be
+published.
 
 Needs Python 3.10 and, for the Test conditions, macOS on Apple silicon. Temperatures and power need a sensor reader:
 BENCH_CONDITIONS_SENSORS, see scripts/bench_conditions.py.
@@ -28,6 +30,7 @@ import concurrent.futures
 import csv
 import datetime
 import hashlib
+import http.client
 import json
 import os
 import shlex
@@ -35,6 +38,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -46,24 +50,28 @@ import bench_history  # noqa: E402
 DATASET = "happendev/office-render-corpus"
 REVISION = "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
 BASE = f"https://huggingface.co/datasets/{DATASET}/resolve/{REVISION}/"
-TIMEOUT = 300
+LISTING = HERE / "documents.csv"
+TIMEOUT = 300  # what docpdf gets per document
+GRACE = 60  # and how much longer docpdf itself may take, since it stops a LibreOffice that hangs
 START, END = "<!-- bench-conditions:start -->", "<!-- bench-conditions:end -->"
 
 METRICS = {
     "same_pages": ("Same number of pages as Word's PDF", "%", "higher"),
     "caught": ("Different page counts docpdf warns about", "%", "higher"),
     "no_warning": ("Documents without a warning", "%", "higher"),
-    "swapped_fonts": ("Swapped fonts per document", "", "lower"),
+    "other_fonts": ("Fonts per document that it doesn't ask for", "", "lower"),
     "seconds": ("Seconds per document", "s", "lower"),
 }
 
 
-def documents(listing: Path = HERE / "documents.csv") -> list:
+def documents(listing: Path) -> list:
     with open(listing, newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     for row in rows:
         row["name"] = row["document"].rsplit("/", 1)[-1]
         row["word_pages"] = int(row["word_pages"]) if row["word_pages"] else None
+    if len({row["name"].casefold() for row in rows}) != len(rows):
+        sys.exit(f"{listing}: two documents have the same file name")
     return rows
 
 
@@ -80,17 +88,17 @@ def fetch_one(base: str, row: dict, folder: Path) -> str:
         return "already there"
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(base + row["document"], timeout=60) as answer:
+            with urllib.request.urlopen(base + urllib.parse.quote(row["document"]), timeout=60) as answer:
                 data = answer.read()
             break
-        except OSError as exc:
+        except (OSError, http.client.HTTPException) as exc:
             problem = f"failed: {exc}"
             time.sleep(attempt * 5)
     else:
         return problem
     if hashlib.sha256(data).hexdigest() != row["sha256"]:
         return "failed: another SHA-256 than listed, not kept"
-    part = target.with_suffix(".part")
+    part = target.with_name(target.name + ".part")
     part.write_bytes(data)
     os.replace(part, target)
     return "fetched"
@@ -112,11 +120,13 @@ def convert(command: list, source: Path, out: Path) -> dict:
     """docpdf's JSON result for one document, with the seconds from its start to its exit."""
     began = time.monotonic()
     try:
-        done = subprocess.run([*command, "--json", "--overwrite", "-o", str(out), str(source)], capture_output=True,
-                              text=True, encoding="utf-8", timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+        done = subprocess.run(
+            [*command, "--json", "--overwrite", "--timeout", str(TIMEOUT), "-o", str(out), str(source)],
+            capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT + GRACE, stdin=subprocess.DEVNULL,
+        )
         result = json.loads(done.stdout)["results"][0]
     except subprocess.TimeoutExpired:
-        result = {"ok": False, "failed": f"no PDF after {TIMEOUT} s"}
+        result = {"ok": False, "failed": "docpdf hung"}
     except (ValueError, KeyError, IndexError):
         result = {"ok": False, "failed": "no result"}
     result["seconds"] = time.monotonic() - began
@@ -129,12 +139,16 @@ def record(row: dict, result: dict, timed: bool) -> dict:
     if not result.get("ok"):
         kept["failed"] = result.get("failed", "docpdf reported an error")
     else:
-        kept.update(
-            pages=result["pages"],
-            warnings=len(result["warnings"]),
-            page_warning=result.get("expected_pages") not in (None, result["pages"]),
-            swapped_fonts=len(result["unexpected_fonts"]),
-        )
+        try:
+            kept.update(
+                pages=result["pages"],
+                warnings=len(result["warnings"]),
+                page_warning=result.get("expected_pages") not in (None, result["pages"]),
+                # Until 0.1.10 a font that drew only symbols was among the swapped ones. The benchmark counts both.
+                other_fonts=len(result["unexpected_fonts"]) + len(result.get("symbol_fonts", [])),
+            )
+        except (KeyError, TypeError):
+            kept["failed"] = "a result without the usual fields"
         if "problems" in result:
             kept["problems"] = result["problems"]
     if timed:
@@ -161,7 +175,7 @@ def figures(records: list) -> dict:
         "same_pages": share(len(same), len(in_word)),
         "caught": share(sum(bool(r.get("page_warning")) for r in other), len(other)),
         "no_warning": share(sum(not r["warnings"] for r in made), len(records)),
-        "swapped_fonts": round(sum(r["swapped_fonts"] for r in made) / len(made), 3) if made else None,
+        "other_fonts": round(sum(r["other_fonts"] for r in made) / len(made), 3) if made else None,
         "seconds": round(sum(timed) / len(timed), 2) if timed and len(timed) == len(records) else None,
     }
 
@@ -174,15 +188,18 @@ def tool(command: list) -> dict:
     return {"docpdf": version, "libreoffice": office["version"]}
 
 
-def run(folder: Path, out: Path, command: list, rows: list, jobs: int = 1, gate: float | None = None,
-        series: Path | None = None) -> int:
-    missing = [r["name"] for r in rows if not (folder / r["name"]).exists()]
-    if missing:
-        print(f"{len(missing)} of {len(rows)} documents aren't in {folder}: run fetch first", file=sys.stderr)
+def run(folder: Path, out: Path, command: list, listing: Path, limit: int | None = None, jobs: int = 1,
+        gate: float | None = None, series: Path | None = None) -> int:
+    rows = documents(listing)[:limit]
+    wrong = [r["name"] for r in rows if not (folder / r["name"]).is_file() or sha256(folder / r["name"]) != r["sha256"]]
+    if wrong:
+        print(f"{len(wrong)} of {len(rows)} documents aren't in {folder} as listed: run fetch first", file=sys.stderr)
         return 2
     timed = jobs == 1
-    kept = {"schema": 1, "dataset": {"id": DATASET, "revision": REVISION}, "date": str(datetime.date.today()),
-            "tool": tool(command)}
+    machine = bench_conditions.machine()
+    kept = {"schema": 1, "dataset": {"id": DATASET, "revision": REVISION}, "list_sha256": sha256(listing),
+            "date": str(datetime.date.today()), "tool": tool(command),
+            "machine": {k: machine.get(k) for k in ("name", "chip", "memory_gb")}}
     with tempfile.TemporaryDirectory(prefix="docpdf-bench-") as pdfs:
         def one(row: dict) -> dict:
             result = convert(command, folder / row["name"], Path(pdfs))
@@ -203,6 +220,10 @@ def run(folder: Path, out: Path, command: list, rows: list, jobs: int = 1, gate:
         else:
             with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
                 records = list(pool.map(one, rows))
+    if tool(command) != kept["tool"]:
+        print(f"docpdf or LibreOffice changed during the run: {kept['tool']} became {tool(command)}. Nothing kept.",
+              file=sys.stderr)
+        return 1
     kept["figures"] = figures(records)
     kept["documents"] = records
     out.write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -222,20 +243,24 @@ def show(path: Path) -> int:
 # --- publish
 
 
-def entry(kept: dict, path: str) -> dict:
-    """The run as history.json lists it. Seconds are published from a clean run only."""
+def entry(kept: dict) -> dict:
+    """The run as history.json lists it. Seconds are published from a clean run only.
+
+    The run file is named for what makes the entry a different one: the version, the Mac, LibreOffice and the dataset.
+    """
     clean = kept.get("conditions", {}).get("clean")
-    machine = kept.get("conditions", {}).get("machine") or bench_conditions.machine()
+    machine = kept["machine"]
     values = {k: kept["figures"][k] for k in METRICS if k != "seconds" or clean}
-    chip = machine["chip"].removeprefix("Apple ")
+    mac = f"{machine['name']} {machine['chip'].removeprefix('Apple ')}".lower().replace(" ", "-")
+    variant = f"libreoffice-{kept['tool']['libreoffice']}"  # another LibreOffice starts a new line in the chart
     return {
         "version": kept["tool"]["docpdf"],
         "date": kept["date"],
-        "mac": {"id": f"{machine['name']} {chip}".lower().replace(" ", "-"),
+        "mac": {"id": mac,
                 "description": f"{machine['name']}, {machine['chip']}, {machine['memory_gb']} GB"},
         "dataset": kept["dataset"],
-        "variant": f"libreoffice-{kept['tool']['libreoffice']}",  # another LibreOffice starts a new line in the chart
-        "run": path,
+        "variant": variant,
+        "run": f"docs/benchmarks/run-{kept['tool']['docpdf']}-{mac}-{variant}-{kept['dataset']['revision'][:7]}.json",
         "metrics": {k: dict(zip(("label", "unit", "better"), METRICS[k]), value=v) for k, v in values.items()
                     if v is not None},
     }
@@ -243,16 +268,18 @@ def entry(kept: dict, path: str) -> dict:
 
 def publish(path: Path, root: Path) -> int:
     kept = json.loads(path.read_text(encoding="utf-8"))
+    if kept["list_sha256"] != sha256(LISTING) or len(kept["documents"]) != len(documents(LISTING)):
+        print(f"{path} isn't a run over all of {LISTING.name}: not published", file=sys.stderr)
+        return 2
     if "conditions" in kept:
         kept["conditions"] = bench_conditions.public(kept["conditions"])
     folder = root / "docs/benchmarks"
     folder.mkdir(parents=True, exist_ok=True)
-    name = f"run-{kept['tool']['docpdf']}-{kept['date']}.json"
-    (folder / name).write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    new = entry(kept)
+    (root / new["run"]).write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     history = folder / "history.json"
     known = json.loads(history.read_text(encoding="utf-8")) if history.exists() else {
         "schema": 1, "tool": "docpdf", "entries": []}
-    new = entry(kept, f"docs/benchmarks/{name}")
     key = ("version", "mac", "dataset", "variant")
     known["entries"] = [e for e in known["entries"] if "no_run" in e or any(e[k] != new[k] for k in key)] + [new]
     known["entries"].sort(key=lambda e: [int(n) for n in e["version"].split(".")])
@@ -295,7 +322,7 @@ def conditions(root: Path, check: bool) -> int:
 
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--list", type=Path, default=HERE / "documents.csv", help="another list of documents")
+    parser.add_argument("--list", type=Path, default=LISTING, help="another list of documents, for a trial")
     verbs = parser.add_subparsers(dest="verb", required=True)
     p = verbs.add_parser("fetch")
     p.add_argument("folder", type=Path)
@@ -319,8 +346,8 @@ def main(argv: list | None = None) -> int:
     if args.verb == "fetch":
         return fetch(args.folder, args.base, documents(args.list))
     if args.verb == "run":
-        return run(args.folder, args.out, shlex.split(args.command), documents(args.list)[: args.limit], args.jobs,
-                   args.gate, args.series)
+        return run(args.folder, args.out, shlex.split(args.command), args.list, args.limit, args.jobs, args.gate,
+                   args.series)
     if args.verb == "show":
         return show(args.file)
     if args.verb == "publish":
