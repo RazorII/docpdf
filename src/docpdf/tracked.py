@@ -10,7 +10,8 @@ comes from converting documents, not from a specification, and the tests convert
 * Hidden: deleted and moved-away words are gone, with their pictures, text boxes and footnotes. Not always, so each
   one leaves a GONE element with its words where it was, and evidence.py looks for those in the PDF.
 * Hidden, but still printed as ordinary words: a deletion that also carries a tracked change of its formatting.
-  Its pictures are gone.
+  Its pictures are gone. Newer versions of LibreOffice do that (26.2 and 26.8), 24.2 leaves the words out. So both
+  readings are possible, reformatted_prints says which one to make, and content.py takes the one that fits the PDF.
 * Never marked, shown or hidden: words that the same person inserted and then deleted or moved away again (.docx),
   and the unmarked words of a deleted table row or cell. They print as ordinary words.
 * A field prints without a stored result when LibreOffice works it out itself, such as a page number.
@@ -65,6 +66,7 @@ class Changes:
     struck: str = ""  # a deleted passage the PDF shows struck through
     kept: bool = False  # deleted words the PDF shows as ordinary text
     kept_text: str = ""  # ... and an example
+    either: bool = False  # hidden deletions with changed formatting: not every LibreOffice prints them
 
     def __bool__(self) -> bool:
         return bool(self.inserted or self.deleted or self.moved or self.formatting)
@@ -75,6 +77,7 @@ class Changes:
         self.deleted += other.deleted
         self.moved += other.moved
         self.formatting += other.formatting
+        self.either = self.either or other.either
         if printed is None:
             self.unsure = self.unsure or other.marked or other.kept
         elif printed:
@@ -107,14 +110,14 @@ def docx_hides_changes(settings: Optional[ET.Element]) -> bool:
     return view is not None and any(view.get(f"{W}{name}", "1") in _OFF for name in ("markup", "insDel"))
 
 
-def settle_docx(root: ET.Element, hidden: bool) -> Changes:
+def settle_docx(root: ET.Element, hidden: bool, reformatted_prints: bool = True) -> Changes:
     """Count a part's tracked changes and leave in it only what LibreOffice prints."""
     found = Changes(hidden=hidden)
     _mark_fields(root)
     moved_away = _count(root, None, found, hidden)
     found.moved = max(found.moved, moved_away)
     if hidden:
-        _drop_deleted(root, None, found)
+        _drop_deleted(root, None, found, reformatted_prints)
     return found
 
 
@@ -220,30 +223,33 @@ def _is_deleted(row_or_cell: ET.Element) -> bool:
     return any(row_or_cell.find(mark) is not None for mark in marks)
 
 
-def _gone(words: str) -> List[ET.Element]:
+def _gone(words: str, reformatted: bool = False) -> List[ET.Element]:
     if not words.strip():
         return []
-    mark = ET.Element(GONE)
+    mark = ET.Element(GONE, {"reformatted": "1"} if reformatted else {})
     mark.text = words
     return [mark]
 
 
-def _drop_deleted(parent: ET.Element, author: Optional[str], found: Changes) -> None:
+def _drop_deleted(parent: ET.Element, author: Optional[str], found: Changes, reformatted_prints: bool) -> None:
     """Take out what LibreOffice leaves out, and put a GONE element with the words in its place."""
     children = []
     for el in parent:
         tag = el.tag
         if tag not in _REMOVED:
             if tag != f"{W}pPr" and tag not in _PROPERTIES:
-                _drop_deleted(el, None if tag == f"{W}p" else _author(el) if tag in _ADDED else author, found)
+                inside = None if tag == f"{W}p" else _author(el) if tag in _ADDED else author
+                _drop_deleted(el, inside, found, reformatted_prints)
             children.append(el)
             continue
         same = author is not None and author == _author(el)
         left = []
         for run in list(_runs(el)):
-            if _keep_run(run, same, moved=tag == f"{W}moveFrom"):
+            if not same and any(_format_changed(r) for r in run.iter(f"{W}r")):
+                found.either = True
+            if _keep_run(run, same, tag == f"{W}moveFrom", reformatted_prints):
                 left.append(run)
-                _drop_deleted(run, None, found)
+                _drop_deleted(run, None, found, reformatted_prints)
                 children.append(run)
             else:
                 children += [child for child in run if child.tag == GONE]
@@ -253,9 +259,10 @@ def _drop_deleted(parent: ET.Element, author: Optional[str], found: Changes) -> 
     parent[:] = children
 
 
-def _keep_run(run: ET.Element, same: bool, moved: bool = False) -> bool:
+def _keep_run(run: ET.Element, same: bool, moved: bool, reformatted_prints: bool) -> bool:
     """Reduce a hidden deleted run to what still prints. False when nothing does."""
-    whole = not _vanishes(run) if same else not moved and _format_changed(run)
+    reformatted = not moved and _format_changed(run)
+    whole = not _vanishes(run) if same else reformatted and reformatted_prints
     children = []
     for child in run:
         if child.tag in _OBJECTS:
@@ -266,16 +273,24 @@ def _keep_run(run: ET.Element, same: bool, moved: bool = False) -> bool:
                         parent[:] = [
                             kept
                             for r in parent
-                            for kept in ([r] if r.tag != f"{W}r" or _format_changed(r) else _gone(_words(r, boxes=True)))
+                            for kept in (
+                                [r]
+                                if r.tag != f"{W}r" or (reformatted_prints and _format_changed(r))
+                                else _gone(_words(r, boxes=True), _format_changed(r))
+                            )
                         ]
                 printed = any(b.find(f".//{W}r") is not None for b in boxes)
             else:
                 printed = bool(boxes)
-            children += [child] if printed else _gone(_words(child, boxes=True) or _gone_words(child))
+            if printed:
+                children.append(child)
+            else:
+                again = any(mark.get("reformatted") for mark in child.iter(GONE))
+                children += _gone(_words(child, boxes=True) or _gone_words(child), again)
         elif whole or child.tag == f"{W}rPr":
             children.append(child)
         else:
-            children += _gone(child.text or "") if child.tag in (f"{W}t", f"{W}delText") else []
+            children += _gone(child.text or "", reformatted) if child.tag in (f"{W}t", f"{W}delText") else []
     run[:] = children
     return any(child.tag not in (f"{W}rPr", GONE) for child in run)
 
@@ -350,7 +365,7 @@ def odt_hides_changes(settings: Optional[ET.Element]) -> bool:
     )
 
 
-def settle_odt(root: ET.Element, hidden: bool) -> Changes:
+def settle_odt(root: ET.Element, hidden: bool, reformatted_prints: bool = True) -> Changes:
     """The same for one part of an .odt.
 
     Deleted passages are stored apart from the text, with an empty mark where they were. Those that print go back
@@ -363,18 +378,21 @@ def settle_odt(root: ET.Element, hidden: bool) -> Changes:
         for region in tracked.iter(f"{TEXT_NS}changed-region"):
             deletion = region.find(f"{TEXT_NS}deletion")
             formatted = region.find(f"{TEXT_NS}format-change") is not None
-            _count_region(region, deletion, formatted, found, hidden)
+            _count_region(region, deletion, formatted, found, hidden, reformatted_prints)
             if deletion is not None:
                 key = region.get(f"{TEXT_NS}id") or region.get(f"{XML}id") or ""
-                prints = formatted or not hidden
-                deletions[key] = _inline(deletion, without_frames=hidden) if prints else _gone(_all_words(deletion))
+                prints = not hidden or (formatted and reformatted_prints)
+                found.either = found.either or (hidden and formatted)
+                deletions[key] = (
+                    _inline(deletion, without_frames=hidden) if prints else _gone(_all_words(deletion), formatted)
+                )
         parents[tracked].remove(tracked)
     for mark in list(root.iter(f"{TEXT_NS}change")):
         mark.extend(deletions.pop(mark.get(f"{TEXT_NS}change-id") or "", []))
     return found
 
 
-def _count_region(region, deletion, formatted: bool, found: Changes, hidden: bool) -> None:
+def _count_region(region, deletion, formatted: bool, found: Changes, hidden: bool, reformatted_prints: bool) -> None:
     insertion = region.find(f"{TEXT_NS}insertion")
     found.formatting += formatted or region.find(f"{TEXT_NS}UnknownChange") is not None
     if deletion is not None:
@@ -385,7 +403,8 @@ def _count_region(region, deletion, formatted: bool, found: Changes, hidden: boo
             found.deleted += 1
             if not hidden:
                 found._strike(words)
-        if hidden and formatted and (words.strip() or next(deletion.iter(f"{TEXT_NS}note"), None) is not None):
+        noted = next(deletion.iter(f"{TEXT_NS}note"), None) is not None
+        if hidden and formatted and reformatted_prints and (words.strip() or noted):
             found.keep(words)
     if insertion is not None and next(insertion.iter(f"{LOEXT}move-id"), None) is None:
         found.inserted += 1

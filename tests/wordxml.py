@@ -239,6 +239,14 @@ def colours(pdf: Path) -> List[str]:
     return sorted(found)
 
 
+def bars(pdf: Path) -> int:
+    """How many lines of the first page have LibreOffice's bar in the margin: a thin upright line."""
+    from pypdf import PdfReader
+
+    data = PdfReader(str(pdf)).pages[0].get_contents().get_data().decode("latin-1")
+    return len(re.findall(r"^([\d.]+) [\d.]+ m \1 [\d.]+ l S$", data, re.M))
+
+
 def as_pdfs(libreoffice, profile: Path, out: Path, documents: List[Path]) -> Dict[Path, Path]:
     """Convert many documents in one go. They need different names, and an .odt gets its own folder."""
     made = {}

@@ -78,6 +78,7 @@ class ContentInfo:
     unsure_images: int = 0  # pictures in headers and footers that may not print
     notes: List[str] = field(default_factory=list)  # what couldn't be checked, and why
     changes: Optional[Changes] = None  # tracked changes, or None when docpdf can't look
+    reformatted_printed: Optional[bool] = None  # deleted words with changed formatting. None: can't be told
 
 
 @dataclass
@@ -93,12 +94,29 @@ def read_content(path: Path, pdf: Optional[PdfContent] = None) -> ContentInfo:
     suffix = path.suffix.lower()
     try:
         if suffix in (".docx", ".docm", ".dotx", ".dotm"):
-            return _read_docx(path, pdf)
+            return _fitting(_read_docx, path, pdf)
         if suffix == ".odt":
-            return _read_odt(path, pdf)
+            return _fitting(_read_odt, path, pdf)
     except Exception:  # a document docpdf can't read is a gap in the checks, not a reason to stop
         return ContentInfo(notes=[UNREADABLE])
     return ContentInfo()
+
+
+def _fitting(read, path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
+    """Read the document the way this PDF shows it.
+
+    Whether hidden deletions with changed formatting print depends on the version of LibreOffice (tracked.py). The
+    better reading leaves fewer paragraphs missing. When both leave the same, the deleted words decide: they're in the
+    PDF, or the words around them are and they aren't. When that can't be told, a current LibreOffice prints them.
+    """
+    prints = read(path, pdf, True)
+    if pdf is None or not pdf.text or prints.changes is None or not prints.changes.either:
+        return prints
+    left_out = read(path, pdf, False)
+    missing = [len(missing_text(reading.paragraphs, pdf.text)) for reading in (prints, left_out)]
+    if missing[0] != missing[1]:
+        return prints if missing[0] < missing[1] else left_out
+    return left_out if left_out.reformatted_printed is False else prints
 
 
 UNREADABLE = "The text, pictures and tracked changes weren't checked: docpdf couldn't read this document."
@@ -112,7 +130,7 @@ NO_MAIN_PART = (
 )
 
 
-def _read_docx(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
+def _read_docx(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) -> ContentInfo:
     info = ContentInfo(text_checked=True, images_checked=True)
     features = set()
     pictures: Dict[Optional[bool], set] = {True: set(), None: set()}  # surely in the PDF, and perhaps
@@ -128,13 +146,13 @@ def _read_docx(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
             return ContentInfo(notes=[STRICT])
         hidden = docx_hides_changes(settings)
         noted = _note_references(main)
-        changes = {part: settle_docx(root, hidden) for part, root in roots.items()}
+        changes = {part: settle_docx(root, hidden, reformatted_prints) for part, root in roots.items()}
         _drop_notes([root for part, root in roots.items() if kinds[part] in _NOTES], noted - _note_references(main))
         info.changes = Changes(hidden=hidden) if main is not None else None
         for part, root in roots.items():
             _docx_words(root, part, printed, repeated=kinds[part] in _MARGINS)
         printed.repeated += [normalise(" ".join(root.itertext())) for root in _painted(z)]
-        _find_printed_anyway(printed, pdf, info.changes)
+        info.reformatted_printed = _find_printed_anyway(printed, pdf, info.changes)
         sure, unsure = _printed_margins(main, settings, _rels(z, main_part), pdf.pages if pdf else 1)
         for part, root in roots.items():
             rels = _rels(z, part)
@@ -220,11 +238,20 @@ def _painted(z: zipfile.ZipFile) -> List[ET.Element]:
     return [root for root in roots if root is not None]
 
 
-def _find_printed_anyway(printed: Printed, pdf: Optional[PdfContent], changes: Optional[Changes]) -> None:
-    """Deleted words that are in the PDF although the document hides them: warn, and expect them there."""
+def _find_printed_anyway(
+    printed: Printed, pdf: Optional[PdfContent], changes: Optional[Changes]
+) -> Optional[bool]:
+    """Deleted words that are in the PDF although the document hides them: warn, and expect them there.
+
+    Returns whether any with changed formatting are there, or None when that can't be told.
+    """
     for mark in printed.shown_anyway(pdf.text) if pdf and pdf.text and changes is not None else []:
         mark.set("printed", "1")
         changes.keep(mark.text or "")
+    reformatted = [g.mark for g in printed.gone if g.mark.get("reformatted")]
+    if any(mark.get("printed") for mark in reformatted):
+        return True
+    return False if any(mark.get("closed") for mark in reformatted) else None
 
 
 def _is_changed(p: ET.Element) -> bool:
@@ -246,7 +273,7 @@ def _changes_show(changed, paragraphs, pdf: Optional[PdfContent], body: str, exp
     return True if expected else None
 
 
-def _read_odt(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
+def _read_odt(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) -> ContentInfo:
     info = ContentInfo(text_checked=True, images_checked=True)
     features = set()
     targets = set()
@@ -254,9 +281,9 @@ def _read_odt(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
         root = ET.fromstring(z.read("content.xml"))
         styles = _parse(z, "styles.xml")
         hidden = odt_hides_changes(_parse(z, "settings.xml"))
-    info.changes = settle_odt(root, hidden)
+    info.changes = settle_odt(root, hidden, reformatted_prints)
     # Headers and footers are in styles.xml. They're looked at for tracked changes only, not for missing text.
-    margins = [(margin, settle_odt(margin, hidden)) for margin in _odt_margins(styles)]
+    margins = [(margin, settle_odt(margin, hidden, reformatted_prints)) for margin in _odt_margins(styles)]
     printed = Printed()
     _odt_words(root, "content.xml", printed)
     printed.full.append(printed.unbroken("content.xml"))
@@ -265,7 +292,7 @@ def _read_odt(path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
         printed.repeated.append(printed.unbroken(f"margin {number}"))
     for rows in (el for el in root.iter() if el.tag.endswith("}table-header-rows")):
         printed.repeated.append(normalise("".join(_odt_text(rows))))
-    _find_printed_anyway(printed, pdf, info.changes)
+    info.reformatted_printed = _find_printed_anyway(printed, pdf, info.changes)
     for margin, found in margins:
         if found:
             every = _odt_paragraphs(margin)

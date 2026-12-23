@@ -8,14 +8,17 @@ from __future__ import annotations
 
 import json
 import re
+import zipfile
 from collections import namedtuple
 
 import pytest
 
 from conftest import make_docx, make_rtf
 from docpdf import cli
+from docpdf.content import PdfContent, read_content
 from docpdf.engines import LibreOffice
-from wordxml import (HIDE, as_odt, as_pdfs, checked, colours, deleted, docx, field, formatted, inserted, mark, moved,
+from docpdf.evidence import normalise
+from wordxml import (HIDE, as_odt, as_pdfs, bars, checked, colours, deleted, docx, field, formatted, inserted, mark, moved,
                      note_ref, para, picture, png, row, run, section, table, text, text_box)
 
 SHOWN, KEPT, NOTHING, ACCEPTED = "shown", "kept", "nothing", "accepted"
@@ -189,6 +192,14 @@ CASES = {
              pictures={"rIdNew": LOGO, "rIdOld": OLD_LOGO}), (0, 1, 0, 1), SHOWN),
 }
 
+# Hidden deletions whose formatting was changed too, with a word of each. LibreOffice 26 prints them as ordinary words,
+# 24.2 leaves them out. docpdf has to say what this PDF shows.
+REFORMATTED = {
+    "deleted and reformatted": "1,200",
+    "a deleted, reformatted text box": "Orchard",
+    "a deleted, reformatted footnote": "Walnut",
+}
+
 # What differs once LibreOffice has saved the document as .odt. It drops changes that have no place there, joins or
 # splits others, and prints a changed paragraph setting without any mark.
 ODT_COUNTS = {
@@ -248,6 +259,12 @@ def verdict(result) -> str:
     return NOTHING if "nothing in the PDF shows them" in said[0] else ACCEPTED
 
 
+def hidden_verdict(name, pdf) -> str:
+    if name in REFORMATTED and REFORMATTED[name] not in pdf_text(pdf):
+        return ACCEPTED
+    return CASES[name].hidden
+
+
 def check(case, result, pdf, expected, counts, hidden):
     assert result.missing_text == []
     assert result.text_checked
@@ -270,26 +287,97 @@ def test_word_document_shows_its_changes(converted, name):
     case = CASES[name]
     check(case, result, pdf, case.shown, case.counts, False)
     # LibreOffice marks changed words in colour, so the page itself says whether anything is marked. A paragraph
-    # split in two gets only the bar in the margin.
-    if name != "a split paragraph":
-        assert bool(colours(pdf)) is (case.shown == SHOWN)
+    # split in two gets only the bar in the margin, and in LibreOffice 24.2 so does a centred one.
+    marked = bars(pdf) if name in ("a split paragraph", "a centred paragraph") else colours(pdf)
+    assert bool(marked) is (case.shown == SHOWN)
 
 
 @pytest.mark.parametrize("name", CASES)
 def test_word_document_hides_its_changes(converted, name):
     result, pdf = converted[name, True, ".docx"]
     case = CASES[name]
-    check(case, result, pdf, case.hidden, case.counts, True)
+    check(case, result, pdf, hidden_verdict(name, pdf), case.counts, True)
     # The number in front of a footnote keeps the colour of its reformatting.
     assert not colours(pdf) or name == "a deleted, reformatted footnote"
+    assert not bars(pdf)
 
 
 @pytest.mark.parametrize("hidden", [False, True])
 @pytest.mark.parametrize("name", ODT_COUNTS)
 def test_opendocument_changes(converted, name, hidden):
     result, pdf = converted[name, hidden, ".odt"]
-    case = CASES[name]
-    check(case, result, pdf, case.hidden if hidden else case.shown, ODT_COUNTS[name], hidden)
+    case, counts = CASES[name], ODT_COUNTS[name]
+    if name in REFORMATTED:  # LibreOffice 24.2 doesn't save that the formatting changed
+        with zipfile.ZipFile(result.source) as z:
+            counts = counts[:3] + (z.read("content.xml").count(b"<text:format-change"),)
+    check(case, result, pdf, hidden_verdict(name, pdf) if hidden else case.shown, counts, hidden)
+
+
+def struck(words: str, props: str = formatted()) -> str:
+    return deleted(words, "Bob", props)
+
+
+LONG = "The kettle on the lower shelf belongs to the harbour office and goes back there every Friday evening. "
+
+# A document with a hidden, reformatted deletion (None in the text) and the words in it
+EITHER = {
+    "in a sentence": (lambda x: dict(body=para(run("The fee is "), x, run(" per month."))), "1,200 dollars"),
+    "a short number": (lambda x: dict(body=para(run("The fee is "), x, run(" pearls per month."))), "30"),
+    "in a long paragraph": (lambda x: dict(body=para(run(LONG), x, run(LONG))), "Not in winter. "),
+    "a whole paragraph": (lambda x: dict(body=text("Before.") + para(x) + text("After.")), LONG),
+    "in a table": (lambda x: dict(body=table(row(run("Gate code ") + x))), "north lantern"),
+    "in a text box": (lambda x: dict(body=para(run("Beside."), text_box(para(run("Pool "), x)))), "closed for repairs"),
+    "in the header": (
+        lambda x: dict(body=text("Body."), sections=section('<w:headerReference w:type="default" r:id="rIdTop"/>'),
+                       headers={"rIdTop": para(run("Harbour "), x)}), "draft of the lease"),
+    "a footnote": (
+        lambda x: dict(body=para(run("See below."), x), footnotes={1: run("Walnut trees near the wall.")}), None),
+}
+
+
+@pytest.fixture(scope="module")
+def either(tmp_path_factory):
+    """{(case, printed, suffix): docpdf's result on a PDF that does or doesn't have the deleted words}"""
+    engine = LibreOffice()
+    if not engine.available():
+        pytest.skip("LibreOffice isn't installed")
+    folder = tmp_path_factory.mktemp("either")
+    documents, plain = {}, {}
+    for i, (name, (build, words)) in enumerate(EITHER.items()):
+        gone = struck(words) if words else deletion(note_ref(1, formatted()), "Bob")
+        kept = run(words) if words else note_ref(1)
+        documents[name] = docx(folder / f"either{i}.docx", settings=HIDE, **build(gone))
+        for printed in (True, False):
+            plain[name, printed] = docx(folder / f"plain{i}{printed}.docx", **build(kept if printed else ""))
+    as_odt(engine, folder / "profile", folder, list(documents.values()))
+    pdfs = as_pdfs(engine, folder / "profile", folder / "pdf", list(plain.values()))
+    return {
+        (name, printed, suffix): checked(documents[name].with_suffix(suffix), pdfs[document])
+        for (name, printed), document in plain.items()
+        for suffix in (".docx", ".odt")
+    }
+
+
+@pytest.mark.parametrize("suffix", [".docx", ".odt"])
+@pytest.mark.parametrize("printed", [True, False])
+@pytest.mark.parametrize("name", EITHER)
+def test_reformatted_deletions_in_every_libreoffice(either, name, printed, suffix):
+    """The PDFs are made from documents without changes, so both kinds of LibreOffice are tested on any."""
+    result = either[name, printed, suffix]
+    assert result.missing_text == []
+    assert verdict(result) == (KEPT if printed else ACCEPTED)
+
+
+@pytest.mark.parametrize("words, kept", [
+    ("Harbour rules. The fee is 1,200 dollars per month.", True),
+    ("Harbour rules. The fee is per month.", False),
+    ("Harbour rules. The f per mo", True),  # pypdf couldn't read that paragraph: say it, rather than nothing
+])
+def test_reformatted_deletions_are_only_gone_when_the_pdf_proves_it(tmp_path, words, kept):
+    document = docx(tmp_path / "a.docx", text("Harbour rules.") + EITHER["in a sentence"][0](struck(OLD))["body"],
+                    settings=HIDE)
+    content = read_content(document, PdfContent(text=normalise(words), images=0, image_pages=[], pages=1))
+    assert content.changes.kept is kept
 
 
 @pytest.mark.parametrize("suffix", [".docx", ".odt"])

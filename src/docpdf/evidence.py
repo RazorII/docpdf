@@ -115,6 +115,10 @@ class Printed:
             first = passage[0]
             words = "".join(g.words for g in passage)
             found[id(first), len(passage)] = (passage, _signs(words, texts.get(first.part, ""), first.at, repeated))
+        for passage, group in found.values():
+            if group and _closed_up(texts.get(passage[0].part, ""), passage[0].at, pdf_text):
+                for g in passage:
+                    g.mark.set("closed", "1")
         signs = {s for _, group in found.values() for s in group}
         if not signs:
             return []
@@ -138,6 +142,16 @@ class Printed:
                 together = []
             if g is not None:
                 together.append(g)
+
+
+def _closed_up(text: str, at: int, pdf_text: str) -> bool:
+    """Whether the words on either side of a deleted passage are in the PDF, next to each other.
+
+    Without that, a passage that isn't found proves nothing: pypdf may not be able to read the text there.
+    """
+    before = text[max(0, at - 2 * _AROUND) : at].rpartition(CUT)[2].replace(END, "")[-_AROUND:]
+    after = text[at : at + 2 * _AROUND].partition(CUT)[0].replace(END, "")[:_AROUND]
+    return len(before + after) >= 4 and before + after in pdf_text
 
 
 def _signs(words: str, text: str, at: int, repeated: str) -> Set[str]:
