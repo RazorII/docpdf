@@ -180,6 +180,9 @@ def test_release_sh_is_the_release_core_with_docpdfs_gates():
                  "git log --format='%ae%n%ce' \"$range\"",
                  'git config user.email',
                  '"$py" -m pytest -q -p no:cacheprovider tests/test_release.py',
+                 '"$py" scripts/bench_history.py check --version "$v" || exit 1',
+                 '"$py" scripts/bench_history.py render --check || exit 1',
+                 '"$py" bench/bench_corpus.py conditions --check || exit 1',
                  '"$py" -m pytest -q -p no:cacheprovider -rs --junitxml "$work/suite.xml" tests',
                  'helper no-skips "$work/suite.xml" "$rc"',
                  'repos/$slug/immutable-releases',
@@ -449,6 +452,16 @@ def test_gate():
     assert os.environ.get("FAKE_FAIL") != "{name}"
 '''
 
+# The benchmark scripts: each logs its name and arguments; FAKE_STALE names the call that finds something wrong.
+STUB_BENCH = """
+import os, sys
+call = " ".join([os.path.basename(__file__), *sys.argv[1:]])
+with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as log:
+    log.write(call + "\\n")
+if call == os.environ.get("FAKE_STALE"):
+    sys.exit("benchmarks: " + call)
+"""
+
 
 def _tool(bin_dir: Path, name: str, code: str) -> None:
     script = bin_dir / f"{name}_fake.py"
@@ -502,7 +515,7 @@ class FakeRelease:
         self.log = tmp / "calls.log"
         self.state_path = tmp / "state.json"
         self.bin.mkdir()
-        for d in ("src/docpdf", "scripts", "tests", "tools"):
+        for d in ("src/docpdf", "scripts", "tests", "tools", "bench"):
             (self.root / d).mkdir(parents=True)
         (self.root / "src/docpdf/__init__.py").write_text(
             f'"""docpdf."""\n\n__version__ = "{self.VERSION}"\n', encoding="utf-8")
@@ -510,6 +523,8 @@ class FakeRelease:
         for name in SUITE:
             (self.root / "tests" / f"{name}.py").write_text(STUB_TEST.replace("{name}", name), encoding="utf-8")
         (self.root / "tools/build_wheel.py").write_text(STUB_BUILD, encoding="utf-8")
+        for script in ("scripts/bench_history.py", "bench/bench_corpus.py"):
+            (self.root / script).write_text(STUB_BENCH, encoding="utf-8")
         _tool(self.bin, "git", FAKE_GIT)
         _tool(self.bin, "gh", FAKE_GH)
         # release.sh waits on GitHub with `sleep 3`; the fakes answer at once, so the waits needn't.
@@ -584,6 +599,8 @@ CI_OK = "gh api repos/RazorII/docpdf/check-runs/7/annotations?per_page=100"
 PRECHECK = "pytest test_release -q -p no:cacheprovider tests/test_release.py"
 SUITE_RUN = "-q -p no:cacheprovider -rs --junitxml "
 SUITE_RUN_END = "tests"
+BENCH_CHECKS = ("bench_history.py check --version 0.2.0", "bench_history.py render --check",
+                "bench_corpus.py conditions --check")
 
 
 @posix
@@ -593,6 +610,7 @@ def test_release_happy_path(rel: FakeRelease):
     assert f"v0.2.0 is published as an immutable release, with {WHEEL} at sha256:{SHA}" in proc.stdout
     order = [rel.index_of(p) for p in (PRECHECK, "git status --porcelain", "git symbolic-ref --short -q HEAD",
                                        "git log --format=%an%n%cn FETCH_HEAD..c0ffee",
+                                       *BENCH_CHECKS,
                                        "pytest test_cli " + SUITE_RUN,
                                        "gh api repos/RazorII/docpdf/immutable-releases",
                                        CHECKS, "build_wheel --commit c0ffee --out ", CI_OK, "scan --strict ",
@@ -683,6 +701,14 @@ def test_the_basic_gates(rel: FakeRelease, case: str, says: str):
     proc = rel.run({"not-a-version": "v0.2", "version": "0.3.0"}.get(case))
     assert proc.returncode != 0 and says in proc.stderr, proc.stderr
     assert not rel.tagged() and not rel.released()
+
+
+@posix
+@pytest.mark.parametrize("stale", BENCH_CHECKS)
+def test_benchmark_pages_that_are_not_up_to_date_stop_the_release(rel: FakeRelease, stale: str):
+    proc = rel.run(FAKE_STALE=stale)
+    assert proc.returncode != 0 and f"benchmarks: {stale}" in proc.stderr, proc.stderr
+    assert not rel.ran("build_wheel ") and not rel.tagged() and not rel.released()
 
 
 @posix

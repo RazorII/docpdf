@@ -21,6 +21,8 @@
 #     are RazorII's, with RazorII's GitHub noreply address as both author and committer email. What
 #     GitHub's main already has stays as it is: a contributor's merged pull request keeps its own
 #     names, under the merge commit GitHub wrote. This checkout must contain GitHub's main;
+#   - docs/benchmarks/history.json has an entry for this version (a run, or no_run with the reason), and
+#     the chart, the tables and the Test conditions are drawn from the run files as they stand;
 #   - Gate 1: the whole suite passes with nothing skipped, so the converting tests ran against the
 #     LibreOffice on this machine;
 #   - Gate 2: GitHub's immutable releases are on for the repo, so a published release, its tag and
@@ -119,6 +121,11 @@ names="$( { git log --format='%an%n%cn' "$range"; echo "$cfg_name"; } | sort -u)
 [ "$names" = "$publisher" ] || { echo "commits and the tag must be by $publisher (git config user.name $publisher); found: $(echo $names)" >&2; exit 1; }
 emails="$( { git log --format='%ae%n%ce' "$range"; echo "$cfg_email"; } | sort -u)"
 [ "$emails" = "$noreply" ] || { echo "commits and the tag must carry $noreply (git config user.email $noreply); found: $(echo $emails)" >&2; exit 1; }
+
+# The benchmark pages: this version is in the history, and what they show is what the run files hold.
+"$py" scripts/bench_history.py check --version "$v" || exit 1
+"$py" scripts/bench_history.py render --check || exit 1
+"$py" bench/bench_corpus.py conditions --check || exit 1
 
 cat > "$work/helper.py" <<'PY'
 """release.sh's helper: read pytest's report, the wheel, and GitHub's answers."""
