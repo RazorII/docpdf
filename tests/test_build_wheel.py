@@ -23,10 +23,10 @@ def _tool():
 def test_main_prints_the_hash_and_the_name_and_keeps_the_wheel_where_asked(tmp_path: Path, monkeypatch, capsys):
     t = _tool()
     asked = []
-    monkeypatch.setattr(t, "build", lambda root, out: asked.append((root, out)) or (SHA, "docpdf-0.1.2-py3-none-any.whl"))
-    assert t.main([]) == 0 and t.main(["--out", str(tmp_path)]) == 0
+    monkeypatch.setattr(t, "build", lambda *asks: asked.append(asks) or (SHA, "docpdf-0.1.2-py3-none-any.whl"))
+    assert t.main([]) == 0 and t.main(["--commit", "c0ffee", "--out", str(tmp_path)]) == 0
     assert capsys.readouterr().out == f"{SHA}  docpdf-0.1.2-py3-none-any.whl\n" * 2
-    assert asked == [(ROOT, None), (ROOT, tmp_path)]
+    assert asked == [(ROOT, None, "HEAD"), (ROOT, tmp_path, "c0ffee")]
 
 
 @pytest.mark.parametrize("flag", ["--write", "--check"])
@@ -58,13 +58,14 @@ def _fake_build(tmp_path: Path, monkeypatch, version: str, built: str):
     return t, calls
 
 
-def test_build_exports_head_and_builds_without_source_date_epoch(tmp_path: Path, monkeypatch):
+@pytest.mark.parametrize("commit", [(), ("c0ffee",)], ids=["head", "a-commit"])
+def test_build_exports_the_commit_and_builds_without_source_date_epoch(tmp_path: Path, monkeypatch, commit: tuple):
     t, calls = _fake_build(tmp_path, monkeypatch, "1.2.3", "docpdf-1.2.3-py3-none-any.whl")
-    sha, name = t.build(tmp_path / "repo", tmp_path / "keep")
+    sha, name = t.build(tmp_path / "repo", tmp_path / "keep", *commit)
     assert (sha, name) == (hashlib.sha256(b"a wheel").hexdigest(), "docpdf-1.2.3-py3-none-any.whl")
     assert (tmp_path / "keep" / name).read_bytes() == b"a wheel"
     (git, _), (tar, _), (uv, uv_kw) = calls
-    assert git[:4] == ["git", "-C", str(tmp_path / "repo"), "archive"] and git[-1] == "HEAD"
+    assert git[:4] == ["git", "-C", str(tmp_path / "repo"), "archive"] and git[-1] == (*commit, "HEAD")[0]
     assert tar[:2] == ["tar", "-x"] and uv[1:3] == ["build", "--wheel"]
     assert "SOURCE_DATE_EPOCH" not in uv_kw["env"], "SOURCE_DATE_EPOCH changes the wheel's bytes"
 

@@ -25,9 +25,20 @@ jobs:
       - name: Install LibreOffice (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea
+      # It takes about a minute. A bad mirror can send a wrong file or hardly anything for an hour, so the first try
+      # has a time limit, and the second starts with an empty download cache.
       - name: Install LibreOffice (macOS)
+        id: mac-office
         if: runner.os == 'macOS'
+        continue-on-error: true
+        timeout-minutes: 10
         run: brew install --cask libreoffice
+      - name: Install LibreOffice (macOS), second try
+        if: runner.os == 'macOS' && steps.mac-office.outcome == 'failure'
+        timeout-minutes: 20
+        run: |
+          rm -rf "$(brew --cache)/downloads"
+          brew install --cask --force libreoffice
       - name: Install LibreOffice (Windows)
         if: runner.os == 'Windows'
         run: choco install libreoffice-fresh -y --no-progress
@@ -38,11 +49,13 @@ jobs:
       - name: Tests
         run: python -m pytest -v
 
-  # The wheel this commit builds, made as provenance.yml rebuilds it from a release's tag. Its SHA-256 goes into an
-  # annotation, which scripts/release.sh reads: it won't publish a wheel that GitHub's Mac doesn't build too.
+  # The wheel this commit builds, made as provenance.yml rebuilds it from a release's tag. ci-ok passes its SHA-256 on
+  # to scripts/release.sh, which won't publish a wheel that GitHub's Mac doesn't build too.
   wheel:
     runs-on: macos-15
     timeout-minutes: 15
+    outputs:
+      built: ${{ steps.said.outputs.built }}
     permissions:
       contents: read
     defaults:
@@ -62,6 +75,7 @@ jobs:
       - name: Build the wheel, as scripts/release.sh does
         run: python3 tools/build_wheel.py --out "$RUNNER_TEMP/rebuilt"
       - name: Say its SHA-256
+        id: said
         run: |
           cd "$RUNNER_TEMP/rebuilt"
           wheel="$(ls -A)"
@@ -69,7 +83,8 @@ jobs:
           sha="$(shasum -a 256 "$wheel" | cut -d ' ' -f 1)"
           # For a pull request that's the merge GitHub made for the run, not the branch's own commit.
           commit="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
-          echo "::notice title=wheel::commit $commit builds $wheel sha256:$sha"
+          echo "commit $commit builds $wheel sha256:$sha"
+          echo "built=commit $commit builds $wheel sha256:$sha" >> "$GITHUB_OUTPUT"
 
   # One check that says every job above passed: the one to read before a pull request is merged.
   ci-ok:
@@ -78,7 +93,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
+        env:
+          TESTS: ${{ needs.test.result }}
+          WHEEL: ${{ needs.wheel.result }}
+          BUILT: ${{ needs.wheel.outputs.built }}
         run: |
-          echo "test jobs: ${{ needs.test.result }}, wheel: ${{ needs.wheel.result }}"
-          [ "${{ needs.test.result }}" = success ]
-          [ "${{ needs.wheel.result }}" = success ]
+          echo "test jobs: $TESTS, wheel: $WHEEL"
+          [ "$TESTS" = success ]
+          [ "$WHEEL" = success ]
+          [ -n "$BUILT" ] || { echo "::error::the wheel job passed on no SHA-256"; exit 1; }
+          # An annotation on this job's check run, for scripts/release.sh. This job writes it because it's in every
+          # rerun: a job that "Re-run failed jobs" leaves out keeps its output, but its new check run has no annotations.
+          echo "::notice title=wheel::$BUILT"

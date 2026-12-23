@@ -7,7 +7,8 @@ suite on every system; provenance.yml rebuilds a published release's wheel and a
   environment variable.
 * install-smoke checks the wheel against the SHA-256 the release lists, installs it by its address and checks the
   version, on all three systems. The tests run those two steps with stand-in commands.
-* test.yml also builds the wheel on macOS and says its SHA-256, which scripts/release.sh compares with its own.
+* test.yml also builds the wheel on macOS. Its ci-ok job says the wheel's SHA-256, which scripts/release.sh compares
+  with its own. On macOS a LibreOffice install that fails or hangs gets a second try.
 * provenance runs only when a release is published. Its rebuild job, on macOS like the release build (whose zlib
   compresses the wheel) and with a read-only token, builds the wheel the way scripts/release.sh does with Python
   3.12, logs that Python and its zlib, and fails unless it is the released wheel byte for byte; only then does the
@@ -92,8 +93,20 @@ def test_one_check_waits_for_every_test_job():
     assert jobs == ["test", "wheel", "ci-ok"]
     ok = _job(ci, "ci-ok")
     assert "if: always()" in ok and "needs: [test, wheel]" in ok
-    for job in ("test", "wheel"):
-        assert f'          [ "${{{{ needs.{job}.result }}}}" = success ]\n' in ok
+    for name, job in (("TESTS", "test"), ("WHEEL", "wheel")):
+        assert f"          {name}: ${{{{ needs.{job}.result }}}}\n" in ok
+        assert f'          [ "${name}" = success ]\n' in ok
+
+
+def test_a_failed_or_hung_libreoffice_install_on_a_mac_gets_a_second_try():
+    job = _job(TEST.read_text(encoding="utf-8"), "test")
+    first, second = re.findall(r"^      - name: Install LibreOffice \(macOS\).*?(?=^      - )", job, re.M | re.S)
+    assert "        id: mac-office\n" in first and "        continue-on-error: true\n" in first
+    assert "        if: runner.os == 'macOS' && steps.mac-office.outcome == 'failure'\n" in second
+    assert "continue-on-error" not in second, "the job fails when the second try does"
+    for step in (first, second):
+        assert re.search(r"^        timeout-minutes: \d+$", step, re.M)
+    assert second.index('rm -rf "$(brew --cache)/downloads"') < second.index("brew install --cask --force libreoffice")
 
 
 def test_ci_builds_the_wheel_as_provenance_does():
@@ -114,7 +127,8 @@ def _step(workflow: Path, holds: str) -> str:
     return script
 
 
-def _run_step(tmp_path: Path, script: str, **commands: str) -> subprocess.CompletedProcess:
+def _run_step(tmp_path: Path, script: str, env_: dict[str, str] | None = None,
+              **commands: str) -> subprocess.CompletedProcess:
     """Run a step as GitHub does, bash -eo pipefail, with stand-ins for the commands that reach the network."""
     stand_ins = tmp_path / "bin"
     stand_ins.mkdir()
@@ -122,8 +136,8 @@ def _run_step(tmp_path: Path, script: str, **commands: str) -> subprocess.Comple
         (stand_ins / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
         (stand_ins / name).chmod(0o755)
     env = dict(os.environ, PATH=f"{stand_ins}{os.pathsep}{os.environ['PATH']}", RUNNER_TEMP=str(tmp_path),
-               GITHUB_ENV=str(tmp_path / "env"), GITHUB_REPOSITORY="RazorII/docpdf", GITHUB_WORKSPACE=str(tmp_path),
-               TAG="v0.2.0", WHEEL_URL="https://example.com/a.whl")
+               GITHUB_ENV=str(tmp_path / "env"), GITHUB_OUTPUT=str(tmp_path / "output"), GITHUB_REPOSITORY="RazorII/docpdf", GITHUB_WORKSPACE=str(tmp_path),
+               TAG="v0.2.0", WHEEL_URL="https://example.com/a.whl", **(env_ or {}))
     return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], cwd=tmp_path, env=env,
                           capture_output=True, text=True, timeout=60)
 
@@ -150,12 +164,31 @@ def test_install_smoke_stops_at_another_version(tmp_path: Path, says: str, passe
 def test_the_wheel_job_says_what_it_built(tmp_path: Path):
     (tmp_path / "rebuilt").mkdir()
     (tmp_path / "rebuilt" / "docpdf-0.2.0-py3-none-any.whl").write_bytes(b"the wheel")
-    done = _run_step(tmp_path, _step(TEST, "::notice"), git="echo c0ffee",
+    done = _run_step(tmp_path, _step(TEST, "rev-parse HEAD"), git="echo c0ffee",
                      shasum='exec python3 -c "import hashlib, sys; '
                             "print(hashlib.sha256(open(sys.argv[-1], 'rb').read()).hexdigest() + '  x')\" \"$@\"")
     assert done.returncode == 0, done.stderr
     sha = hashlib.sha256(b"the wheel").hexdigest()
-    assert done.stdout == f"::notice title=wheel::commit c0ffee builds docpdf-0.2.0-py3-none-any.whl sha256:{sha}\n"
+    said = f"commit c0ffee builds docpdf-0.2.0-py3-none-any.whl sha256:{sha}\n"
+    assert done.stdout == said
+    assert (tmp_path / "output").read_text(encoding="utf-8") == "built=" + said
+
+
+@posix
+@pytest.mark.parametrize("tests, wheel, built, passes", [
+    ("success", "success", "commit c0ffee builds a.whl sha256:0", True),
+    ("failure", "success", "commit c0ffee builds a.whl sha256:0", False),
+    ("success", "cancelled", "", False),
+    ("success", "success", "", False),
+])
+def test_ci_ok_passes_the_wheels_sha256_on(tmp_path: Path, tests: str, wheel: str, built: str, passes: bool):
+    """ci-ok runs again in every rerun. The wheel job doesn't, and its new check run has no annotations then."""
+    job = _job(TEST.read_text(encoding="utf-8"), "ci-ok")
+    assert "          BUILT: ${{ needs.wheel.outputs.built }}\n" in job
+    assert "      built: ${{ steps.said.outputs.built }}\n" in _job(TEST.read_text(encoding="utf-8"), "wheel")
+    done = _run_step(tmp_path, _step(TEST, "::notice"), {"TESTS": tests, "WHEEL": wheel, "BUILT": built})
+    assert (done.returncode == 0) is passes, done.stderr
+    assert (f"::notice title=wheel::{built}\n" in done.stdout) is passes
 
 
 def _job(text: str, name: str) -> str:
@@ -185,7 +218,7 @@ def test_provenance_attests_only_the_wheel_release_sh_builds():
     text = PROVENANCE.read_text(encoding="utf-8")
     rebuild, attest = _job(text, "rebuild"), _job(text, "attest")
     release = (ROOT / "scripts" / "release.sh").read_text(encoding="utf-8")
-    assert "tools/build_wheel.py --out " in release, "release.sh builds the wheel with build_wheel.py"
+    assert 'tools/build_wheel.py --commit "$head_sha" --out ' in release, "release.sh builds the wheel with build_wheel.py"
     assert 'python3 tools/build_wheel.py --out "$RUNNER_TEMP/rebuilt"' in rebuild, "the same build"
     assert 'releases/download/$TAG/$wheel"' in rebuild
     assert '[ "$rebuilt" = "$released" ] ||' in rebuild, "a mismatch fails the job"

@@ -30,9 +30,13 @@
 #     runs don't count: on a rerun after publishing, the provenance may still be running;
 #   - Gate 4: the wheel builds from HEAD (tools/build_wheel.py, from a clean export of HEAD) under
 #     this version's name; that build is the file this script uploads;
-#   - Gate 5: GitHub's Mac built the same wheel from HEAD (test.yml's wheel job). provenance.yml
-#     builds it that way again after the release, and could never attest a wheel that differs;
+#   - Gate 5: GitHub's Mac built the same wheel from HEAD (test.yml's wheel job, whose SHA-256 the
+#     ci-ok check passes on). provenance.yml builds it that way again after the release, and could
+#     never attest a wheel that differs;
 #   - Gate 6: the release scan (RELEASE_SCAN) finds nothing in that wheel.
+# HEAD is read once, before the first gate, and that commit is what is asked about, built, tagged and
+# pushed, by its hash. If HEAD, the branch or the tree is something else after the build or right
+# before the tag, the script stops and tags nothing.
 # Then it makes the annotated tag (a rerun accepts this release's own annotated tag at HEAD), checks
 # the tagger like the commits, pushes the branch and the tag in one --atomic push, and checks the
 # tag is on GitHub. Then, in GitHub's documented order for immutable releases: it creates the
@@ -79,6 +83,19 @@ trap 'rm -rf "$work"' EXIT
 # main doesn't have.
 branch="$(git symbolic-ref --short -q HEAD || true)"
 [ "$branch" = main ] || { echo "release from main: this checkout is on ${branch:-a detached HEAD}" >&2; exit 1; }
+# The commit this run is about. HEAD can move while the gates run (another terminal, another session), so
+# everything below names the commit itself.
+head_sha="$(git rev-parse --verify 'HEAD^{commit}')"
+unmoved() {   # call it on a line of its own: after || or in an if, set -e doesn't stop at a failing git
+  local now changes branch
+  now="$(git rev-parse --verify 'HEAD^{commit}')"
+  branch="$(git symbolic-ref --short -q HEAD || true)"
+  changes="$(git status --porcelain)"
+  if [ "$now" != "$head_sha" ] || [ "$branch" != main ] || [ -n "$changes" ]; then
+    echo "this checkout changed while the release ran ($1): it was main at $head_sha with a clean tree, now it's ${branch:-a detached HEAD} at $now${changes:+ with uncommitted changes}. Nothing is tagged; run this again" >&2
+    exit 1
+  fi
+}
 
 # docpdf is published as RazorII. A fresh clone takes the global git identity, so check every
 # commit GitHub doesn't have yet, and the identity the tag will carry, before anything is pushed.
@@ -87,14 +104,14 @@ cfg_email="$(git config user.email || true)"
 [ -n "$cfg_name" ] && [ -n "$cfg_email" ] || { echo "git config user.name and user.email must be set in this checkout ($publisher, $noreply); found: '${cfg_name}' '${cfg_email}'" >&2; exit 1; }
 # ls-remote --exit-code: 0 means GitHub has a main, 2 means it has none; anything else is a failure to ask,
 # which must never pass for "no main" (that would check a different set of commits).
-range=HEAD
+range="$head_sha"
 rc=0
 git ls-remote --exit-code --heads origin main > /dev/null 2> "$work/ls-remote.err" || rc=$?
 case "$rc" in
   0)
     git fetch --quiet origin main
-    git merge-base --is-ancestor FETCH_HEAD HEAD || { echo "GitHub's main has commits this checkout lacks (a merged pull request?): git pull --ff-only origin main first" >&2; exit 1; }
-    range=FETCH_HEAD..HEAD ;;
+    git merge-base --is-ancestor FETCH_HEAD "$head_sha" || { echo "GitHub's main has commits this checkout lacks (a merged pull request?): git pull --ff-only origin main first" >&2; exit 1; }
+    range="FETCH_HEAD..$head_sha" ;;
   2) ;;
   *) echo "couldn't ask GitHub for its main branch (git ls-remote exit $rc): $(head -n 1 "$work/ls-remote.err")" >&2; exit 1 ;;
 esac
@@ -166,7 +183,7 @@ def immutable(path, err, rc):
 
 
 def ci_ok(path, err, rc, head):
-    """Every run of test.yml's jobs for HEAD is finished and green; prints the ids of the wheel ones. A commit can
+    """Every run of test.yml's jobs for HEAD is finished and green; prints the ids of the ci-ok ones. A commit can
     have several of each, one for the push and one for a pull request."""
     answer = gh_answer(path, err, rc, "the check runs of HEAD")
     answer = answer if isinstance(answer, dict) else {}
@@ -184,13 +201,14 @@ def ci_ok(path, err, rc, head):
         if r.get("status") != "completed" or r.get("conclusion") != "success":
             die(f"{r['name']} on GitHub isn't green for HEAD ({head}): {r.get('conclusion') or r.get('status')}. "
                 "See the commit's checks, then run this again")
-    print(" ".join(str(r["id"]) for r in ours if r["name"] == "wheel"))
+    print(" ".join(str(r["id"]) for r in ours if r["name"] == "ci-ok"))
 
 
 def same_wheel(path, err, rc, head, sha, name):
-    """What GitHub's Mac said it built from HEAD is the wheel this script publishes. A pull request's run builds
-    a merge, which is another commit, so it says nothing about HEAD: prints other then."""
-    notes = gh_answer(path, err, rc, "the wheel job's annotations") or []
+    """What GitHub's Mac said it built from HEAD is the wheel this script publishes. ci-ok passes it on: a job that
+    "Re-run failed jobs" leaves out gets a new check run without its annotations, and ci-ok always runs again. A pull
+    request's run builds a merge, which is another commit, so it says nothing about HEAD: prints other then."""
+    notes = gh_answer(path, err, rc, "ci-ok's annotations") or []
     said = [re.fullmatch(r"commit (\S+) builds (\S+) sha256:([0-9a-f]{64})", (n.get("message") or "").strip())
             for n in notes if n.get("title") == "wheel"]
     built = {m.group(2, 3) for m in said if m and m.group(1) == head}
@@ -289,27 +307,27 @@ gh api "repos/$slug/immutable-releases" > "$work/immutable.json" 2> "$work/immut
 helper immutable "$work/immutable.json" "$work/immutable.err" "$rc"
 
 # Gate 3: GitHub's own run of the tests is green for the commit this release tags.
-head="$(git rev-parse HEAD)"
 rc=0
-gh api "repos/$slug/commits/$head/check-runs?per_page=100" > "$work/checks.json" 2> "$work/checks.err" || rc=$?
-mac_runs="$(helper ci-ok "$work/checks.json" "$work/checks.err" "$rc" "$head")"
+gh api "repos/$slug/commits/$head_sha/check-runs?per_page=100" > "$work/checks.json" 2> "$work/checks.err" || rc=$?
+ci_runs="$(helper ci-ok "$work/checks.json" "$work/checks.err" "$rc" "$head_sha")"
 
-# Gate 4: the wheel. build_wheel.py builds it from a clean export of HEAD; the helper checks its name
+# Gate 4: the wheel. build_wheel.py builds it from a clean export of the commit; the helper checks its name
 # and hashes the copy it kept, which is the file uploaded below.
-"$py" tools/build_wheel.py --out "$work/dist" > "$work/build.txt"
+"$py" tools/build_wheel.py --commit "$head_sha" --out "$work/dist" > "$work/build.txt"
 sha="$(helper wheel "$work/dist" "$name")"
 wheel="$work/dist/$name"
 echo "$name is the wheel this release attaches, sha256:$sha"
+unmoved "by the time the wheel was built"
 
 # Gate 5: GitHub's Mac built the same bytes from HEAD.
 same=other
-for id in $mac_runs; do
+for id in $ci_runs; do
   rc=0
   gh api "repos/$slug/check-runs/$id/annotations?per_page=100" > "$work/notes.json" 2> "$work/notes.err" || rc=$?
-  said="$(helper same-wheel "$work/notes.json" "$work/notes.err" "$rc" "$head" "$sha" "$name")"
+  said="$(helper same-wheel "$work/notes.json" "$work/notes.err" "$rc" "$head_sha" "$sha" "$name")"
   [ "$said" = other ] || same="$said"
 done
-[ "$same" = same ] || { echo "GitHub's wheel job says no SHA-256 for HEAD ($head): run its CI again, then this" >&2; exit 1; }
+[ "$same" = same ] || { echo "GitHub's ci-ok says no SHA-256 for HEAD ($head_sha): run its CI again, then this" >&2; exit 1; }
 echo "GitHub's Mac builds the same wheel"
 
 # Gate 6: the release scan on the wheel this release ships.
@@ -317,14 +335,15 @@ echo "GitHub's Mac builds the same wheel"
 
 # The tag. A rerun after a failed push finds its own annotated tag already at HEAD and pushes it
 # again. A tag anywhere else, or a lightweight one, stops here, and git tag -a never replaces one.
+unmoved "right before the tag"
 tag_type="$(git cat-file -t "refs/tags/$tag" 2>/dev/null || true)"
 if [ -n "$tag_type" ]; then
-  if [ "$tag_type" != tag ] || [ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then
+  if [ "$tag_type" != tag ] || [ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$head_sha" ]; then
     echo "fatal: tag '$tag' already exists and isn't this release's annotated tag at HEAD; it is never replaced" >&2
     exit 1
   fi
 else
-  git tag -a "$tag" -m "docpdf $v"
+  git tag -a "$tag" -m "docpdf $v" "$head_sha"
 fi
 tagger="$(git for-each-ref --format='%(taggername)|%(taggeremail)' "refs/tags/$tag")"
 tagger_name="${tagger%%|*}"; tagger_email="${tagger#*|}"; tagger_email="${tagger_email#<}"; tagger_email="${tagger_email%>}"
@@ -334,8 +353,8 @@ if [ "$tagger_name" != "$publisher" ] || [ "$tagger_email" != "$noreply" ]; then
 fi
 
 # --atomic: main and the tag land together or not at all, so a refused tag can't leave main published
-# without its release (docpdf is installed from the release's wheel).
-git push --atomic origin HEAD "refs/tags/$tag"
+# without its release (docpdf is installed from the release's wheel). No other tag goes along, whatever git's settings say.
+git -c push.followTags=false push --atomic origin "$head_sha:refs/heads/main" "refs/tags/$tag"
 git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || { echo "$tag did not reach GitHub" >&2; exit 1; }
 echo "$tag is on GitHub"
 
