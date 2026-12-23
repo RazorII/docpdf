@@ -128,10 +128,10 @@ def test_the_other_documents_of_a_run_go_on(tmp_path, libreoffice, capsys, monke
     first, second = make_docx(tmp_path / "a.docx", ["Kettle."]), make_docx(tmp_path / "b.docx", ["Lantern."])
     read = content._read_docx
 
-    def fails_once(path, pdf):
+    def fails_once(path, *args):
         if path.name == "a.docx":
             raise SyntaxError("invalid predicate")
-        return read(path, pdf)
+        return read(path, *args)
 
     monkeypatch.setattr(content, "_read_docx", fails_once)
     code = cli.main(["--json", str(first), str(second)])
