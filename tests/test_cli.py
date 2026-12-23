@@ -10,6 +10,7 @@ import warnings
 
 import pytest
 
+import wordxml
 from conftest import make_docx, make_rtf
 from docpdf import cli
 from docpdf.engines import EngineError, LibreOffice
@@ -75,6 +76,30 @@ def test_system_font_is_used_not_substituted(tmp_path, capsys, libreoffice):
     r = data["results"][0]
     assert code == cli.EXIT_OK, r
     assert r["unexpected_fonts"] == []
+
+
+def test_a_symbol_from_another_font_is_a_note_not_a_swap(tmp_path, capsys, libreoffice):
+    # The box and the star are in few text fonts, so LibreOffice takes them from another one. Which one differs from
+    # computer to computer, and now and then from run to run.
+    doc = make_docx(tmp_path / "box.docx", ["\u2610 Yes \u2605"], font="Liberation Serif", stored_pages=1)
+    code, data = run_json(["--strict", doc], capsys)
+    r = data["results"][0]
+    assert code == cli.EXIT_OK, r
+    assert r["unexpected_fonts"] == [] and r["warnings"] == []
+    drawn = "".join(f["characters"] for f in r["symbol_fonts"])
+    assert {"\u2610", "\u2605"} <= set(drawn) and not any(c.isalnum() for c in drawn), r["symbol_fonts"]
+    assert len([n for n in r["notes"] if "stands in for" in n]) == len(r["symbol_fonts"])
+
+
+def test_one_word_in_a_missing_font_is_still_a_swap(tmp_path, capsys, libreoffice):
+    missing = '<w:rFonts w:ascii="Docpdf Nonexistent Sans" w:hAnsi="Docpdf Nonexistent Sans"/>'
+    body = wordxml.para(wordxml.run("The gate stays open. "), wordxml.run("Lantern", missing))
+    doc = wordxml.docx(tmp_path / "word.docx", body)
+    wordxml.change_parts(doc, lambda name, xml: xml.replace("Liberation Serif", "Liberation Mono"))
+    code, data = run_json(["--strict", doc], capsys)
+    r = data["results"][0]
+    assert code == cli.EXIT_CHECK, r
+    assert r["unexpected_fonts"] and r["symbol_fonts"] == []
 
 
 def test_calibri_stand_in_is_a_note_not_a_warning(tmp_path, capsys, libreoffice):

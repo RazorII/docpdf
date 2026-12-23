@@ -8,13 +8,15 @@ is going to be printed, signed or sent:
 * Font substitution. The fonts the document asks for are compared with the
   fonts embedded in the PDF. A font in the PDF that the document never asked
   for means the converter couldn't find one and swapped in a lookalike, which
-  changes line breaks, spacing and often the page count.
+  changes line breaks, spacing and often the page count. If all it draws is a
+  symbol or two that the document's font doesn't have, it's only worth a note.
 """
 
 from __future__ import annotations
 
 import re
 import sys
+import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -60,6 +62,7 @@ class SourceInfo:
 class PdfInfo:
     pages: int
     fonts: Set[str]  # embedded font names, subset prefix removed
+    drawn: Dict[str, Optional[str]] = field(default_factory=dict)  # the characters each font draws; None if unknown
 
 
 def read_source(path: Path) -> SourceInfo:
@@ -195,7 +198,7 @@ def read_pdf(path: Path) -> PdfInfo:
     from pypdf import PdfReader
 
     reader = PdfReader(str(path))
-    fonts: Set[str] = set()
+    drawn: Dict[str, Optional[str]] = {}
     seen: Set[int] = set()
 
     def walk(resources) -> None:
@@ -208,7 +211,9 @@ def read_pdf(path: Path) -> PdfInfo:
                 font = ref.get_object()
                 base = font.get("/BaseFont")
                 if base:
-                    fonts.add(_SUBSET.sub("", str(base).lstrip("/")))
+                    name = _SUBSET.sub("", str(base).lstrip("/"))
+                    before, more = drawn.get(name, ""), _characters(font)
+                    drawn[name] = None if before is None or more is None else "".join(dict.fromkeys(before + more))
         xobjects = resources.get("/XObject")
         if xobjects is not None:
             for ref in xobjects.get_object().values():
@@ -222,7 +227,49 @@ def read_pdf(path: Path) -> PdfInfo:
 
     for page in reader.pages:
         walk(page.get("/Resources"))
-    return PdfInfo(pages=len(reader.pages), fonts=fonts)
+    return PdfInfo(pages=len(reader.pages), fonts=set(drawn), drawn=drawn)
+
+
+_CMAP_LIST = re.compile(r"beginbfchar(.*?)endbfchar", re.S)
+_CMAP_PAIR = re.compile(r"<[0-9A-Fa-f]+>\s*<([0-9A-Fa-f]*)>")
+
+
+def _characters(font) -> Optional[str]:
+    """The characters a font in the PDF draws, or None if that can't be told.
+
+    LibreOffice embeds only the characters it needs from a font, and lists them all in /ToUnicode, one by one.
+    """
+    try:
+        table = font["/ToUnicode"].get_object().get_data().decode("latin-1")
+        if "beginbfrange" in table:
+            return None
+        codes = [code for part in _CMAP_LIST.findall(table) for code in _CMAP_PAIR.findall(part)]
+        found = [bytes.fromhex(code).decode("utf-16-be") for code in codes]
+    except Exception:  # no such list, or one docpdf can't read
+        return None
+    return "".join(found) or None
+
+
+def is_only_symbols(characters: Optional[str]) -> bool:
+    """Whether these are all symbols, punctuation and spaces, so a font that draws nothing else moves no words.
+
+    Private-use characters aren't: they're the icons of fonts such as Wingdings, and another font has others there.
+    """
+    return bool(characters) and all(
+        unicodedata.category(c)[0] in "SPZ" or unicodedata.category(c) in ("No", "Cf") for c in characters
+    )
+
+
+def symbols_note(font: str, characters: str) -> str:
+    seen = [c for c in characters if unicodedata.category(c)[0] != "Z" and unicodedata.category(c) != "Cf"]
+    if not seen:
+        return f"Some spaces come from {font}, a font the document doesn't ask for. No words are affected."
+    more = len(seen) - 5
+    shown = " ".join(seen[:5]) + (f" and {more} more" if more > 0 else "")
+    return (
+        f"{font} stands in for {shown}, because the document's own font isn't on this computer or doesn't have "
+        f"{'it' if len(seen) == 1 else 'them'}. No words are affected."
+    )
 
 
 _SUBSET = re.compile(r"^[A-Z]{6}\+")

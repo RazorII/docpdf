@@ -18,10 +18,12 @@ from . import __version__
 from .checks import (
     fonts_not_in_pdf,
     fonts_unchecked_note,
+    is_only_symbols,
     read_pdf,
     read_source,
     stand_in_note,
     stand_ins,
+    symbols_note,
     unexpected_fonts,
 )
 from .content import VISUAL_TRIGGERS, read_content, read_pdf_content
@@ -50,6 +52,7 @@ class Result:
     counted_by: Optional[str] = None
     unexpected_fonts: List[str] = field(default_factory=list)
     stand_ins: List[dict] = field(default_factory=list)
+    symbol_fonts: List[dict] = field(default_factory=list)  # fonts that only draw symbols the document's own font lacks
     fonts_not_in_pdf: List[str] = field(default_factory=list)
     fonts_checked: bool = False
     missing_text: List[str] = field(default_factory=list)
@@ -253,11 +256,16 @@ def _check(result: Result, src: Path, pdf: Path) -> None:
         result.notes.append(fonts_unchecked_note(src.suffix))
     else:
         substitutes = unexpected_fonts(info.fonts, source.fonts)
-        pairs, result.unexpected_fonts = stand_ins(substitutes, source.fonts, info.fonts)
+        pairs, swapped = stand_ins(substitutes, source.fonts, info.fonts)
+        symbols = [f for f in swapped if is_only_symbols(info.drawn.get(f))]
+        result.unexpected_fonts = [f for f in swapped if f not in symbols]
+        result.symbol_fonts = [{"used": f, "characters": info.drawn[f]} for f in symbols]
         result.stand_ins = [{"requested": original, "used": used} for original, used in pairs]
         result.fonts_not_in_pdf = fonts_not_in_pdf(info.fonts, source.fonts, source.uses)
         for original, used in pairs:
             result.notes.append(stand_in_note(original, used))
+        for font in symbols:
+            result.notes.append(symbols_note(font, info.drawn[font]))
         if result.unexpected_fonts:
             covered = {original for original, _ in pairs}
             missing = [f for f in result.fonts_not_in_pdf if f not in covered]

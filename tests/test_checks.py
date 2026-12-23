@@ -9,9 +9,12 @@ from docpdf.checks import (
     font_was_requested,
     fonts_not_in_pdf,
     fonts_unchecked_note,
+    is_only_symbols,
+    read_pdf,
     read_source,
     stand_in_note,
     stand_ins,
+    symbols_note,
     unexpected_fonts,
 )
 
@@ -112,6 +115,62 @@ def test_stand_in_only_counts_when_the_original_is_missing():
     requested = {"Arial", "Tahoma"}
     pairs, swaps = stand_ins(unexpected_fonts(pdf, requested), requested, pdf)
     assert pairs == [] and swaps == ["LiberationSans"]
+
+
+def pdf_with_fonts(path, *fonts):
+    """A one-page PDF that lists these fonts: (name, the body of its /ToUnicode table or None)."""
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(100, 100)
+    listed = DictionaryObject()
+    for i, (name, table) in enumerate(fonts):
+        font = DictionaryObject({NameObject("/BaseFont"): NameObject("/" + name)})
+        if table is not None:
+            stream = DecodedStreamObject()
+            stream.set_data(table.encode("latin-1"))
+            font[NameObject("/ToUnicode")] = writer._add_object(stream)
+        listed[NameObject(f"/F{i}")] = writer._add_object(font)
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): listed})
+    writer.write(path)
+    return path
+
+
+def bfchar(*characters):
+    lines = "\n".join(f"<{i:02X}> <{c.encode('utf-16-be').hex().upper()}>" for i, c in enumerate(characters, 1))
+    return f"1 begincodespacerange\n<00> <FF>\nendcodespacerange\n{len(characters)} beginbfchar\n{lines}\nendbfchar"
+
+
+def test_the_characters_each_font_draws(tmp_path):
+    info = read_pdf(pdf_with_fonts(
+        tmp_path / "a.pdf",
+        ("BAAAAA+Georgia", bfchar("The", " ", "g")),
+        ("CAAAAA+AppleSymbols", bfchar("\u2610", " ")),
+        ("DAAAAA+AppleSymbols", bfchar("\u2605", "\u2610", "\U0001f600")),
+        ("EAAAAA+NoTable", None),
+        ("FAAAAA+Ranges", "1 beginbfrange\n<01> <05> <0041>\nendbfrange"),
+        ("GAAAAA+Broken", "1 beginbfchar\n<01> <D800>\nendbfchar"),
+        ("HAAAAA+Half", bfchar("\u2610")), ("IAAAAA+Half", None),
+    ))
+    assert info.fonts == {"Georgia", "AppleSymbols", "NoTable", "Ranges", "Broken", "Half"}
+    assert info.drawn == {"Georgia": "The g", "AppleSymbols": "\u2610 \u2605\U0001f600", "NoTable": None,
+                          "Ranges": None, "Broken": None, "Half": None}
+
+
+def test_symbols_and_nothing_else():
+    for characters in ("\u2610", "\u2605 \u2192", "\u2022", "\u00bd", " ", "\u3000", "\U0001f600"):
+        assert is_only_symbols(characters), characters
+    # Words, digits, and the icons of a font like Wingdings, which are other icons in another font
+    for characters in ("a", "\u2610a", "7", "\u5c71", "\u0e1b", "\uf0a8", "\u2610\uf0a8", "", None):
+        assert not is_only_symbols(characters), characters
+
+
+def test_the_note_about_symbols_names_them():
+    assert symbols_note("AppleSymbols", "\u2610 ").startswith("AppleSymbols stands in for \u2610, because")
+    six = "\u2605\u2606\u2660\u2663\u2665\u2666"
+    assert "\u2605 \u2606 \u2660 \u2663 \u2665 and 1 more, because" in symbols_note("X", six)
+    assert symbols_note("X", " \u3000").startswith("Some spaces come from X")
 
 
 def _add_part(path, name, xml):
