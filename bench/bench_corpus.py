@@ -3,7 +3,7 @@
 
     bench_corpus.py fetch DIR [--base URL]                 download the documents, each checked against its SHA-256
     bench_corpus.py run DIR --out FILE [--command CMD] [--jobs N] [--limit N] [--gate S] [--series CSV]
-                                                           convert them all and write the run file
+                    [--sensors CMD --sensors-label TEXT]   convert them all and write the run file
     bench_corpus.py show FILE                              print a run file's figures
     bench_corpus.py publish FILE [--root REPO]             put a run into docs/benchmarks and redraw the pages
     bench_corpus.py conditions --check [--root REPO]       exit 1 when the page's Test conditions are out of date
@@ -20,7 +20,7 @@ isn't the listed one, and is void when docpdf or LibreOffice changed under it. O
 published.
 
 Needs Python 3.10 and, for the Test conditions, macOS on Apple silicon. Temperatures and power need a sensor reader:
-BENCH_CONDITIONS_SENSORS, see scripts/bench_conditions.py.
+--sensors, see scripts/bench_conditions.py. The label is what the published run calls it, instead of the command.
 """
 
 from __future__ import annotations
@@ -189,7 +189,13 @@ def tool(command: list) -> dict:
 
 
 def run(folder: Path, out: Path, command: list, listing: Path, limit: int | None = None, jobs: int = 1,
-        gate: float | None = None, series: Path | None = None) -> int:
+        gate: float | None = None, series: Path | None = None, sensors: str | None = None,
+        sensors_label: str | None = None) -> int:
+    sensors = sensors or os.environ.get("BENCH_CONDITIONS_SENSORS")
+    if sensors and not sensors_label:
+        print("the sensor reader needs a --sensors-label: without one the run file names the command, with its folder",
+              file=sys.stderr)
+        return 2
     rows = documents(listing)[:limit]
     wrong = [r["name"] for r in rows if not (folder / r["name"]).is_file() or sha256(folder / r["name"]) != r["sha256"]]
     if wrong:
@@ -209,7 +215,8 @@ def run(folder: Path, out: Path, command: list, listing: Path, limit: int | None
 
         if timed:
             convert(command, folder / rows[0]["name"], Path(pdfs))
-            recorder = bench_conditions.Recorder(series=str(series) if series else None)
+            recorder = bench_conditions.Recorder(series=str(series) if series else None, sensors=sensors,
+                                                 sensors_label=sensors_label)
             if gate:
                 recorder.wait_until_cool(max_wait=gate)
             else:
@@ -335,6 +342,8 @@ def main(argv: list | None = None) -> int:
     p.add_argument("--limit", type=int)
     p.add_argument("--gate", type=float, help="wait up to this many seconds for a cool, idle Mac")
     p.add_argument("--series", type=Path)
+    p.add_argument("--sensors", metavar="CMD", help="reads temperatures and power")
+    p.add_argument("--sensors-label", metavar="TEXT", help="what the run file calls the reader")
     verbs.add_parser("show").add_argument("file", type=Path)
     p = verbs.add_parser("publish")
     p.add_argument("file", type=Path)
@@ -347,7 +356,7 @@ def main(argv: list | None = None) -> int:
         return fetch(args.folder, args.base, documents(args.list))
     if args.verb == "run":
         return run(args.folder, args.out, shlex.split(args.command), args.list, args.limit, args.jobs, args.gate,
-                   args.series)
+                   args.series, args.sensors, args.sensors_label)
     if args.verb == "show":
         return show(args.file)
     if args.verb == "publish":

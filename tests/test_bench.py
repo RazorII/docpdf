@@ -240,6 +240,33 @@ def test_publishing_a_timed_run(corpus, tmp_path, monkeypatch, clean):
     assert bench_corpus.conditions(root, check=True) == 1
 
 
+@pytest.mark.parametrize("by", ["option", "environment"])
+def test_a_sensor_reader_needs_a_name_for_the_page(corpus, tmp_path, monkeypatch, capsys, by):
+    """The recorder names the command itself when it gets no label, and a command has a folder in it."""
+    source, _, listing, command = corpus
+    reader = f"{sys.executable} -c pass"
+    if by == "environment":
+        monkeypatch.setenv("BENCH_CONDITIONS_SENSORS", reader)
+    sensors = reader if by == "option" else None
+    out = tmp_path / "run.json"
+    assert bench_corpus.run(source, out, command, listing, sensors=sensors) == 2
+    assert "--sensors-label" in capsys.readouterr().err and not out.exists() and not (tmp_path / "calls").exists()
+    recorders = []
+
+    class Kept(bench_corpus.bench_conditions.Recorder):
+        def __init__(self, **given):
+            super().__init__(**given)
+            recorders.append(self)
+
+        def baseline(self, _seconds):
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(bench_corpus.bench_conditions, "Recorder", Kept)
+    with pytest.raises(KeyboardInterrupt):
+        bench_corpus.run(source, out, command, listing, sensors=sensors, sensors_label="the computer's own sensors")
+    assert (recorders[0].sensors, recorders[0].sensors_label) == (reader, "the computer's own sensors")
+
+
 def test_each_published_run_keeps_its_own_file(corpus, tmp_path):
     source, _, listing, command = corpus
     root = tmp_path / "repo"
