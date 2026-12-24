@@ -370,6 +370,11 @@ def conditions(root: Path, check: bool) -> int:
     return 0
 
 
+def words(command, windows=os.name == "nt"):
+    """A command line as a list. On Windows a backslash is part of a path."""
+    return shlex.split(command.replace("\\", "\\\\") if windows else command)
+
+
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--list", type=Path, default=LISTING, help="another list of documents, for a trial")
@@ -402,10 +407,10 @@ def main(argv: list | None = None) -> int:
     if args.verb == "fetch":
         return fetch(args.folder, args.base, documents(args.list))
     if args.verb == "run":
-        return run(args.folder, args.out, shlex.split(args.command), args.list, args.limit, args.jobs, args.gate,
+        return run(args.folder, args.out, words(args.command), args.list, args.limit, args.jobs, args.gate,
                    args.series, args.sensors, args.sensors_label)
     if args.verb == "again":
-        return again(args.folder, args.file, shlex.split(args.command), args.list)
+        return again(args.folder, args.file, words(args.command), args.list)
     if args.verb == "show":
         return show(args.file)
     if args.verb == "publish":

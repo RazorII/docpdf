@@ -180,6 +180,11 @@ def test_a_failed_document_gets_one_second_try(corpus, tmp_path, capsys):
     assert len((tmp_path / "calls").read_text().splitlines()) == 4
 
 
+def test_a_command_keeps_its_windows_path():
+    assert bench_corpus.words(r'"C:\Program Files\docpdf.exe" --x', windows=True) == [r"C:\Program Files\docpdf.exe", "--x"]
+    assert bench_corpus.words(r"/opt/my\ tools/docpdf --x", windows=False) == ["/opt/my tools/docpdf", "--x"]
+
+
 @pytest.mark.parametrize("why", ["timed", "another LibreOffice", "another list", "a changed document"])
 def test_no_second_try_that_would_mix_two_runs(corpus, tmp_path, monkeypatch, why):
     source, _, listing, command = corpus
