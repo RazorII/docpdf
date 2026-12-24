@@ -23,6 +23,8 @@ docpdf also says when the pages are worth a look. Pictures, text boxes, drawn sh
 
 Not every substitute is a problem. Some free fonts are drawn with exactly the same letter widths as a commercial one: Carlito for Calibri, Caladea for Cambria, Liberation Sans, Serif and Mono for Arial, Times New Roman and Courier New (and for Helvetica, Times and Courier). LibreOffice ships them and uses them when the original is missing. Lines and pages then break exactly as in Word, so docpdf prints a note rather than a warning, and `--strict` still passes.
 
+The same goes for symbols. Many text fonts have no check box or star, so LibreOffice takes it from another font. If that font draws nothing else, docpdf prints a note that names the symbols.
+
 On a Mac, Times and Courier come out as Liberation Serif and Liberation Mono even though macOS has both: they're among macOS's document-support fonts, which LibreOffice can't use ([tdf#151883](https://bugs.documentfoundation.org/show_bug.cgi?id=151883)). docpdf says so in its note rather than calling them missing. Documents from Pages and TextEdit ask for Times, so expect that note on them.
 
 Fonts embedded in the Word file itself are used, so a document that carries its own fonts converts correctly even where they aren't installed (tested with LibreOffice 26.8 on macOS).
@@ -45,16 +47,16 @@ The cause is a macOS trap. With `--headless`, LibreOffice switches to a renderer
 You need Python 3.10 or newer and **LibreOffice, which is required**: docpdf converts with it and can't convert anything without it.
 
 ```
-uv tool install https://github.com/RazorII/docpdf/releases/download/v0.1.10/docpdf-0.1.10-py3-none-any.whl
+uv tool install https://github.com/RazorII/docpdf/releases/download/v0.1.11/docpdf-0.1.11-py3-none-any.whl
 ```
 
 or with pipx:
 
 ```
-pipx install https://github.com/RazorII/docpdf/releases/download/v0.1.10/docpdf-0.1.10-py3-none-any.whl
+pipx install https://github.com/RazorII/docpdf/releases/download/v0.1.11/docpdf-0.1.11-py3-none-any.whl
 ```
 
-The wheel is attached to the [v0.1.10 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.10), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.1.10-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
+The wheel is attached to the [v0.1.11 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.11), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.1.11-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
 
 LibreOffice:
 
@@ -98,6 +100,8 @@ Whether a PDF shows tracked changes depends on a setting saved in the document. 
 - **The document hides them:** the PDF should read as if every change were accepted, and docpdf prints a note. LibreOffice doesn't always leave deleted words out, for example when their formatting was changed too. So docpdf looks for them in the PDF and warns when it finds them as normal text. It can miss very short ones and words the document also has elsewhere, so look at the pages when a deletion has to be gone.
 - **docpdf can't tell:** the changes are in a header or footer whose words don't settle whether it was printed, such as a page number. That's a warning too.
 
+Whatever the setting, LibreOffice prints a deleted chart, an embedded object or a picture in Word's older format as if it were still there. docpdf warns about those.
+
 In `--json`, `tracked_changes` counts the changes (`inserted`, `deleted`, `moved`, `formatting`) and says whether the PDF shows them (`shown`). `shown` is `null` when docpdf can't tell, and all of `tracked_changes` is `null` when it can't look, as in a `.doc` or `.rtf`.
 
 ## Converters
@@ -110,6 +114,18 @@ docpdf uses the most faithful converter installed, best first.
 | Microsoft Word | planned | planned | n/a |
 
 Word is the reference renderer for Word files, so it will go first once its automation has been tested against a licensed copy. Without a Microsoft 365 subscription, Word for Mac runs read-only and refuses to save, PDF included (tested with Word 16.114 on macOS 27). If you have a licensed Word on a Mac or on Windows and would like to help test, please open an issue.
+
+## Benchmarks
+
+[![docpdf benchmarks across releases](docs/benchmarks/history.svg)](docs/benchmarks.md)
+
+500 real Word documents, converted by docpdf 0.1.11 with LibreOffice 26.8.4. For 495 of them there is a PDF made by Microsoft Word to compare with:
+
+- 85.3 % of the 495 have the same number of pages as Word's PDF. docpdf warned about 83.6 % of the others.
+- 68.6 % of the 500 converted without any warning.
+- It took 1.5 seconds per document on a MacBook Pro with an M5 Pro.
+
+The numbers for every release, the documents and how to rerun it: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Use it with Claude
 
@@ -134,7 +150,6 @@ On macOS the skill also covers rendering a Word document that another skill has 
 Nothing here has a date yet.
 
 - Microsoft Word as a converter, on a Mac and on Windows, once it has been tested against a licensed copy.
-- A benchmark on a public set of Word documents: how many pass every check, and with which LibreOffice version.
 
 ## Development
 
