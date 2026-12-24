@@ -285,6 +285,9 @@ NO_WORDS = {
     "a page break inserted in a paragraph of its own", "a line break inserted", "a space in bold",
 }
 
+# LibreOffice 24.2 also puts a bar beside these, 26 doesn't. docpdf goes by 26, so with 24.2 it doesn't mention that bar.
+BAR_IN_24_2 = {"hidden text inserted, before a line break", "hidden text inserted before and after a line break"}
+
 # Hidden deletions whose formatting was changed too, with a word of each. LibreOffice 26 prints them as ordinary words,
 # 24.2 leaves them out. docpdf has to say what this PDF shows.
 REFORMATTED = {
@@ -387,10 +390,13 @@ def test_word_document_shows_its_changes(converted, name):
     # LibreOffice puts a bar in the margin beside every change it marks, and marks changed words in colour, so the
     # page itself says whether anything is marked. In LibreOffice 24.2 a centred paragraph gets only the bar.
     pages = range(len(PdfReader(str(pdf)).pages))
-    assert any(bars(pdf, n) or colours(pdf, n) for n in pages) is (case.shown == SHOWN)
+    marked = case.shown == SHOWN or (name in BAR_IN_24_2 and LibreOffice().version().startswith("24.2"))
+    assert any(bars(pdf, n) or colours(pdf, n) for n in pages) is marked
     if case.shown == SHOWN:
         assert ("the PDF shows those to pictures, spaces" in result.warnings[0]) is (name in NO_WORDS)
         assert colours(pdf) or name in NO_WORDS or name == "a centred paragraph"
+    else:
+        assert not colours(pdf)
 
 
 @pytest.mark.parametrize("name", CASES)
