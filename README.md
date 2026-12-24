@@ -11,7 +11,7 @@ OK    contract.docx -> contract.pdf  (2 pages, 1.4 s)
 
 Most headless converters stop at "a PDF came out". docpdf also checks the things that go wrong quietly:
 
-- **Page count.** Word records how many pages a .docx had when it was last saved. If the PDF has a different count, the layout shifted.
+- **Page count.** Word records how many pages a .docx had when it was last saved. If the PDF has a different count, the layout shifted. Sometimes the recorded count can't be right, such as "1 page" for a document with ten page breaks. Then docpdf prints a note instead of comparing.
 - **Fonts.** If the PDF contains a font the document never asked for, the converter couldn't find the right one and swapped in a lookalike. That changes line breaks, spacing and often the page count.
 - **Text.** Every paragraph of the document, including footnotes, text boxes and the headers and footers it prints, has to be findable in the PDF's text. A dropped text box or letterhead shows up here. Some headers and footers docpdf can't be sure about: when one of those isn't in the PDF, it prints a note. [SUPPORT.md](SUPPORT.md#known-and-planned) says which.
 - **Pictures.** The PDF has to hold at least as many pictures as the document places, so a lost logo or signature image doesn't slip through.

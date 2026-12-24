@@ -21,6 +21,7 @@ _ALONE = 12  # letters a passage needs to be recognised without the words around
 _AROUND = 12  # letters taken from the words on either side
 _LONGEST = 40
 _SHORTEST = 8
+_HALF = 4  # letters each half of a broken passage needs: a page number on its own proves nothing
 
 
 def normalise(text: str) -> str:
@@ -38,12 +39,37 @@ def _chunks(norm: str, size: int = 30) -> List[str]:
     return parts
 
 
-def missing_text(paragraphs: List[List[str]], pdf_text: str) -> List[str]:
-    """Paragraphs whose text is mostly absent from the PDF, as short snippets.
+@dataclass(frozen=True)
+class Said:
+    """Everything the document says, to count how often it says something."""
+
+    once: str = ""
+    margins: str = ""  # headers and footers, which can be on every page
+    headings: str = ""  # of tables: in the text above too, and again on every further page
+    pages: int = 1
+
+    def count(self, words: str) -> int:
+        again = self.margins.count(words) * self.pages + self.headings.count(words) * (self.pages - 1)
+        return self.once.count(words) + again
+
+
+def missing_text(paragraphs: List[List[str]], pdf_text: str, said: Said = Said()) -> List[str]:
+    """The missing paragraphs as short snippets."""
+    return [snippet(segments) for segments in missing_paragraphs(paragraphs, pdf_text, said)]
+
+
+def snippet(segments: List[str]) -> str:
+    text = re.sub(r"\s+", " ", " … ".join(segments)).strip()
+    return text if len(text) <= 60 else text[:57].rstrip() + "..."
+
+
+def missing_paragraphs(paragraphs: List[List[str]], pdf_text: str, said: Said = Said()) -> List[List[str]]:
+    """Paragraphs whose text is mostly absent from the PDF.
 
     Each paragraph is cut into 30-character pieces; it counts as missing when
     fewer than half of them are found. That tolerates a stray extraction glitch
-    and still catches a dropped text box, header or footer.
+    and still catches a dropped text box, header or footer. A paragraph that is
+    all there, broken once, isn't missing: see is_only_broken.
     """
     missing = []
     for segments in paragraphs:
@@ -51,10 +77,25 @@ def missing_text(paragraphs: List[List[str]], pdf_text: str) -> List[str]:
         if not chunks:
             continue
         found = sum(1 for c in chunks if c in pdf_text)
-        if found * 2 < len(chunks):
-            snippet = re.sub(r"\s+", " ", " … ".join(segments)).strip()
-            missing.append(snippet if len(snippet) <= 60 else snippet[:57].rstrip() + "...")
+        if found * 2 < len(chunks) and not is_only_broken(normalise("".join(segments)), pdf_text, said):
+            missing.append(segments)
     return missing
+
+
+def is_only_broken(passage: str, pdf_text: str, said: Said) -> bool:
+    """Whether the whole passage is in the PDF, but in two places.
+
+    A table cell that runs over a page has the rest of its row between its two halves, and a short one has too few
+    30-character pieces to survive that. The two halves of a lost passage can also stand elsewhere by coincidence, as
+    ordinary words. So each has to be in the PDF at least as often as the document has it, and for words of a header, a
+    footer or a table heading that means once more on every page.
+    """
+    low, high = 0, len(passage)  # the longest start of the passage that is in the PDF
+    while low < high:
+        middle = (low + high + 1) // 2
+        low, high = (middle, high) if passage[:middle] in pdf_text else (low, middle - 1)
+    halves = passage[:low], passage[low:]
+    return all(len(half) >= _HALF and pdf_text.count(half) >= max(1, said.count(half)) for half in halves)
 
 
 def shows(paragraphs: List[List[str]], pdf_text: str, body_text: str) -> Optional[bool]:
@@ -85,7 +126,9 @@ class Printed:
 
     parts: Dict[str, List[str]] = field(default_factory=dict)  # per part, with CUT and END between the words
     full: List[str] = field(default_factory=list)  # the same with the stored results of fields and hidden words
-    repeated: List[str] = field(default_factory=list)  # headers, footers and table headings: any number of times
+    margins: List[str] = field(default_factory=list)  # headers and footers: any number of times
+    headings: List[str] = field(default_factory=list)  # of tables, the same
+    painted: List[str] = field(default_factory=list)  # charts and diagrams
     gone: List[Gone] = field(default_factory=list)
     _length: Dict[str, int] = field(default_factory=dict)
 
@@ -102,6 +145,9 @@ class Printed:
     def body(self) -> str:
         return CUT.join(self.full)
 
+    def said(self, pages: int) -> Said:
+        return Said(CUT.join(self.full + self.painted), CUT.join(self.margins), CUT.join(self.headings), pages)
+
     def shown_anyway(self, pdf_text: str) -> List[ET.Element]:
         """The marks of deleted passages that are in the PDF after all.
 
@@ -110,7 +156,7 @@ class Printed:
         """
         texts = {part: "".join(words) for part, words in self.parts.items()}
         found = {}  # the letters to look for, per passage
-        repeated = CUT.join(self.repeated)
+        repeated = CUT.join(self.margins + self.headings + self.painted)
         for passage in self._passages():
             first = passage[0]
             words = "".join(g.words for g in passage)

@@ -28,6 +28,7 @@ A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 EP = "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}"
 DC = "{http://purl.org/dc/elements/1.1/}"
 CP = "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 STYLE = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
 SVG = "{urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0}"
 
@@ -139,6 +140,60 @@ def _read_ooxml(path: Path) -> SourceInfo:
                 _add(info, sym.get(f"{W}font"), weight)
     info.fonts_checked = bool(info.fonts)
     return info
+
+
+_MOST_WORDS = 700  # on a page. A full page of small print holds about that many
+
+
+def why_doubted(path: Path, pages: int, in_pdf: int) -> Optional[str]:
+    """Why the page count stored in a .docx can't be right, or None if nothing speaks against it.
+
+    Word stores the pages it has laid out so far. When it saves before it's done, that's often "1 page" for a long
+    document, and comparing with it would only raise a false alarm. Many words alone aren't enough: a page of small
+    print can hold more than most, and then one more page in the PDF is a real difference.
+    """
+    try:
+        with zipfile.ZipFile(path) as z:
+            app = ET.fromstring(z.read("docProps/app.xml"))
+            document = z.read("word/document.xml") if "word/document.xml" in z.namelist() else None
+        breaks = _page_breaks(ET.fromstring(document)) if document else 0
+        words, letters = (int(app.findtext(f"{EP}{name}") or 0) for name in ("Words", "Characters"))
+    except Exception:  # then the stored count stands
+        return None
+    if breaks + 1 > pages:
+        return f"has {breaks} page break{'s' if breaks != 1 else ''}"
+    one_by_one = 0 < letters < 2 * words  # Chinese or Japanese, whose characters may each count as a word
+    if in_pdf >= pages + 2 and words > _MOST_WORDS * pages and not one_by_one:
+        return f"has {words:,} words"
+    return None
+
+
+_NO_BREAK = {f"{W}del", f"{W}moveFrom", f"{W}pPrChange", f"{W}tbl", f"{W}txbxContent", f"{MC}Fallback"}
+
+
+def _page_breaks(root: ET.Element) -> int:
+    """How many times the document itself starts a new page.
+
+    Deleted breaks and earlier settings don't, nor does a break in a table cell or a text box.
+    """
+    found = 0
+    first = True  # a paragraph that starts a new page adds none when it's the first
+
+    def walk(el: ET.Element) -> None:
+        nonlocal found, first
+        for child in el:
+            if child.tag in _NO_BREAK:
+                continue
+            if child.tag == f"{W}br" and child.get(f"{W}type") == "page":
+                found += 1
+            elif child.tag == f"{W}pageBreakBefore" and child.get(f"{W}val", "true") not in ("0", "false", "off"):
+                found += not first
+            walk(child)
+            if child.tag == f"{W}p":
+                first = False
+
+    walk(root)
+    return found
 
 
 def _read_odt(path: Path) -> SourceInfo:
@@ -254,6 +309,9 @@ def _characters(font) -> Optional[str]:
 # blocks that tables are drawn with, and not braille, where the width of each character counts.
 _SYMBOLS = re.compile("[\u2190-\u24ff\u25a0-\u27ff\u2900-\u2bff\U0001f000-\U0001faff]")
 _EMOJI_PARTS = "\u200d\ufe0e\ufe0f"  # they join emoji or choose how they look, and draw nothing
+# Spaces of a set width, which many text fonts lack too. Not the ordinary space or the no-break space: every font has
+# those, so another font that draws them stands in for a missing one.
+_SET_SPACES = re.compile("[\u2000-\u200a\u205f\u3000]")
 
 
 def is_only_symbols(characters: Optional[str]) -> bool:
@@ -264,13 +322,16 @@ def is_only_symbols(characters: Optional[str]) -> bool:
     move, and the section sign of a missing Wingdings was a square bullet.
     """
     seen = [c for c in characters or "" if c not in _EMOJI_PARTS]
-    return bool(seen) and all(_SYMBOLS.match(c) for c in seen)
+    return bool(seen) and all(_SYMBOLS.match(c) or _SET_SPACES.match(c) for c in seen)
 
 
 def symbols_note(font: str, characters: str) -> str:
-    seen = [c for c in characters if c not in _EMOJI_PARTS]
+    seen = [c for c in characters if c not in _EMOJI_PARTS and not _SET_SPACES.match(c)]
     more = len(seen) - 5
     shown = " ".join(seen[:5]) + (f" and {more} more" if more > 0 else "")
+    if any(_SET_SPACES.match(c) for c in characters):
+        shown += " and a fixed-width space" if seen else "a fixed-width space"
+        seen.append(" ")
     return (
         f"{font} stands in for {shown}, because the document's own font isn't on this computer or doesn't have "
         f"{'it' if len(seen) == 1 else 'them'}. No words are affected."

@@ -82,6 +82,7 @@ class Changes:
     kept_text: str = ""  # ... and an example
     kept_object: bool = False  # a deleted picture, shape or object the PDF shows as if it were still there
     either: bool = False  # hidden deletions with changed formatting: not every LibreOffice prints them
+    perhaps_bar: bool = False  # changed hidden text beside which only LibreOffice 24.2 puts a bar
 
     def __bool__(self) -> bool:
         return bool(self.inserted or self.deleted or self.moved or self.formatting)
@@ -102,6 +103,7 @@ class Changes:
             self.kept = self.kept or other.kept
             self.kept_text = self.kept_text or other.kept_text
             self.kept_object = self.kept_object or other.kept_object
+            self.perhaps_bar = self.perhaps_bar or other.perhaps_bar
 
     def mark(self, readable: bool) -> None:
         self.marked = True
@@ -173,8 +175,10 @@ def _count(parent: ET.Element, author: Optional[str], found: Changes, hidden: bo
             before = (found.inserted, found.deleted)
             moved_away += _count(el, None, found, hidden)
             _count_paragraph_mark(el, before, found, hidden)
-            if not hidden and (_changes_hidden_text(el) or _changes_lone_break(el) or _formats_lone_picture(el)):
+            bar = None if hidden else _changes_hidden_text(el)
+            if bar or (not hidden and (_changes_lone_break(el) or _formats_lone_picture(el))):
                 found.mark(readable=False)
+            found.perhaps_bar = found.perhaps_bar or bar is False
             continue
         if tag in (f"{W}tr", f"{W}tc") and _is_deleted(el):
             runs = [r for r in _runs(el, unmarked=True) if _prints(r) or _has_field(r)]
@@ -244,8 +248,9 @@ def _count_paragraph_mark(p: ET.Element, before: tuple, found: Changes, hidden: 
         found.marked = found.marked or not hidden
 
 
-def _changes_hidden_text(p: ET.Element) -> bool:
-    """Whether hidden text was inserted, moved here or reformatted where LibreOffice puts the bar beside it.
+def _changes_hidden_text(p: ET.Element) -> Optional[bool]:
+    """Whether hidden text was inserted, moved here or reformatted where LibreOffice puts the bar beside it. None: no
+    hidden text was. False: it was, somewhere a current LibreOffice puts no bar, though 24.2 may.
 
     The text takes no room. A line has the bar when it holds such text and something to see, or when the next line
     starts with such text and this one is empty or has something to see. Hidden text that nobody changed counts as the
@@ -254,7 +259,7 @@ def _changes_hidden_text(p: ET.Element) -> bool:
     changed = {r for added in _additions(p) for r in _runs(added, skip_removed_by=_author(added))}
     changed |= {r for r in _runs(p) if _format_changed(r)}
     if not any(_vanishes(r) for r in changed):
-        return False
+        return None
     for stretch in "".join(_outline(r, r in changed) for r in _runs(p)).split("|"):
         lines = stretch.split("n")
         for line, following in zip(lines, [*lines[1:], ""]):

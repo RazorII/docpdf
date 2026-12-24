@@ -39,10 +39,12 @@ def make_docx(
     font: str = "Liberation Serif",
     stored_pages: Optional[int] = None,
     application: str = "Microsoft Office Word",
+    stored_words: Optional[int] = None,
+    stored_letters: Optional[int] = None,
 ) -> Path:
     """Write a .docx with one paragraph per page, separated by page breaks.
 
-    stored_pages is what docProps/app.xml claims, as Word would record it.
+    What starts with stored_ is what docProps/app.xml claims, as Word would record it.
     """
     body = []
     for i, text in enumerate(pages):
@@ -59,6 +61,8 @@ def make_docx(
         "</w:sectPr></w:body></w:document>"
     )
     stored = f"<Pages>{stored_pages}</Pages>" if stored_pages is not None else ""
+    stored += f"<Words>{stored_words}</Words>" if stored_words is not None else ""
+    stored += f"<Characters>{stored_letters}</Characters>" if stored_letters is not None else ""
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", CONTENT_TYPES)
         z.writestr("_rels/.rels", RELS)

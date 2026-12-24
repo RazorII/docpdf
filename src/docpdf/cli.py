@@ -25,10 +25,12 @@ from .checks import (
     stand_ins,
     symbols_note,
     unexpected_fonts,
+    why_doubted,
 )
-from .content import VISUAL_TRIGGERS, read_content, read_pdf_content
+from .content import VISUAL_TRIGGERS, has_bar, read_content, read_pdf_content
 from .engines import Engine, EngineError, all_engines, get_engine
-from .evidence import missing_text
+from .evidence import Said, missing_paragraphs, normalise, snippet
+from .reread import reread
 from .tracked import Changes
 
 SUPPORTED = (".docx", ".doc", ".rtf", ".odt")
@@ -243,7 +245,13 @@ def _check(result: Result, src: Path, pdf: Path) -> None:
     source = read_source(src)
     if source.pages_note:
         result.notes.append(source.pages_note)
-    if source.pages:
+    doubt = why_doubted(src, source.pages, info.pages) if source.pages and source.pages != info.pages else None
+    if doubt:
+        result.notes.append(
+            f"The page count wasn't checked: the file says {source.pages} page{'s' if source.pages != 1 else ''}, but "
+            f"{doubt}. It was probably saved before every page was laid out."
+        )
+    elif source.pages:
         result.expected_pages = source.pages
         result.counted_by = source.application
         if source.pages != info.pages:
@@ -301,13 +309,17 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
 
     if in_pdf is not None:
         result.image_pages = in_pdf.image_pages
+    if in_pdf is not None and in_pdf.unreadable and content.text_checked:
+        content.text_checked = False
+        result.warnings.append(_unreadable(in_pdf.unreadable))
+        result.problems.append("part of the PDF can't be read")
     if in_pdf is not None and content.text_checked:
         result.text_checked = True
         if content.paragraphs and not in_pdf.text:
             result.warnings.append("The PDF has no readable text, so it can't be searched or copied from.")
             result.problems.append("the PDF has no readable text")
         else:
-            result.missing_text = missing_text(content.paragraphs, in_pdf.text)
+            result.missing_text = _missing(content.paragraphs, content.said, in_pdf.text, pdf)
             if result.missing_text:
                 more = len(result.missing_text) - 2
                 shown = "; ".join(f'"{s}"' for s in result.missing_text[:2])
@@ -317,7 +329,8 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
                     + ". A text box, header or footer may have been dropped."
                 )
                 result.problems.append("text is missing")
-            result.unsure_text = _unsure(missing_text(content.unsure_paragraphs, in_pdf.text), result.missing_text)
+            unsure = _missing(content.unsure_paragraphs, content.said, in_pdf.text, pdf)
+            result.unsure_text = _unsure(unsure, result.missing_text)
             if result.unsure_text:
                 more = len(result.unsure_text) - 1
                 result.notes.append(
@@ -344,6 +357,8 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
                 "missing. Look at the pages if it matters."
             )
     if content.changes is not None:
+        if in_pdf is not None and content.changes.perhaps_bar and not content.changes.marked and has_bar(pdf):
+            content.changes.mark(readable=False)
         _report_changes(result, content.changes)
 
     reasons = list(result.problems)
@@ -356,6 +371,25 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
             else f"docpdf can't look inside {suffix} files"
         )
     result.visual_check = {"suggested": bool(reasons), "reasons": reasons}
+
+
+def _missing(paragraphs: List[List[str]], said: Said, pdf_text: str, pdf: Path) -> List[str]:
+    """The passages that aren't in the PDF. Only when some seem missing, the PDF's text is read a second way."""
+    missing = missing_paragraphs(paragraphs, pdf_text, said)
+    if missing:
+        try:
+            missing = missing_paragraphs(missing, normalise(reread(pdf)), said)
+        except Exception:  # pypdf raises many types for odd files, and then the first reading stands
+            pass
+    return [snippet(segments) for segments in missing]
+
+
+def _unreadable(pages: List[int]) -> str:
+    shown = ", ".join(map(str, pages[:5])) + (f" and {len(pages) - 5} more" if len(pages) > 5 else "")
+    return (
+        f"docpdf couldn't read the text on page{'s' if len(pages) != 1 else ''} {shown} of the PDF, so it can't tell "
+        "whether text is missing."
+    )
 
 
 def _unsure(missing: List[str], reported: List[str]) -> List[str]:

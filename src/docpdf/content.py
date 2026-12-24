@@ -27,7 +27,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .evidence import CUT, END, Printed, missing_text, normalise, shows
+from .evidence import CUT, END, Printed, Said, missing_text, normalise, shows
+from .reread import reread_page
 from .tracked import (
     DRAW,
     GONE,
@@ -79,6 +80,7 @@ class ContentInfo:
     notes: List[str] = field(default_factory=list)  # what couldn't be checked, and why
     changes: Optional[Changes] = None  # tracked changes, or None when docpdf can't look
     reformatted_printed: Optional[bool] = None  # deleted words with changed formatting. None: can't be told
+    said: Said = Said()
 
 
 @dataclass
@@ -87,6 +89,7 @@ class PdfContent:
     images: int  # distinct image objects drawn
     image_pages: List[int]  # 1-based pages that draw an image
     pages: int
+    unreadable: List[int] = field(default_factory=list)  # 1-based pages whose text docpdf couldn't read
 
 
 def read_content(path: Path, pdf: Optional[PdfContent] = None) -> ContentInfo:
@@ -113,7 +116,7 @@ def _fitting(read, path: Path, pdf: Optional[PdfContent]) -> ContentInfo:
     if pdf is None or not pdf.text or prints.changes is None or not prints.changes.either:
         return prints
     left_out = read(path, pdf, False)
-    missing = [len(missing_text(reading.paragraphs, pdf.text)) for reading in (prints, left_out)]
+    missing = [len(missing_text(reading.paragraphs, pdf.text, reading.said)) for reading in (prints, left_out)]
     if missing[0] != missing[1]:
         return prints if missing[0] < missing[1] else left_out
     return left_out if left_out.reformatted_printed is False else prints
@@ -146,12 +149,15 @@ def _read_docx(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) 
             return ContentInfo(notes=[STRICT])
         hidden = docx_hides_changes(settings)
         noted = _note_references(main)
+        hiding = _hiding_styles(z, main_part)
+        for root in roots.values():
+            _mark_hidden(root, hiding)
         changes = {part: settle_docx(root, hidden, reformatted_prints) for part, root in roots.items()}
         _drop_notes([root for part, root in roots.items() if kinds[part] in _NOTES], noted - _note_references(main))
         info.changes = Changes(hidden=hidden) if main is not None else None
         for part, root in roots.items():
-            _docx_words(root, part, printed, repeated=kinds[part] in _MARGINS)
-        printed.repeated += [normalise(" ".join(root.itertext())) for root in _painted(z)]
+            _docx_words(root, part, printed, margin=kinds[part] in _MARGINS)
+        printed.painted += [normalise(" ".join(root.itertext())) for root in _painted(z)]
         info.reformatted_printed = _find_printed_anyway(printed, pdf, info.changes)
         sure, unsure = _printed_margins(main, settings, _rels(z, main_part), pdf.pages if pdf else 1)
         for part, root in roots.items():
@@ -204,6 +210,7 @@ def _read_docx(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) 
                 elif margin:
                     seen_in_pdf = False
                 info.changes.add(changes[part], seen_in_pdf)
+    info.said = printed.said(pdf.pages if pdf else 1)
     info.images = len(pictures[True])
     info.unsure_images = len(pictures[None] - pictures[True])
     info.features = sorted(features)
@@ -230,6 +237,51 @@ def _parts(z: zipfile.ZipFile) -> Tuple[str, Dict[str, str], Optional[ET.Element
         elif part in names and kind == "settings":
             settings = _parse(z, part)
     return main_part, kinds, settings
+
+
+def _hiding_styles(z: zipfile.ZipFile, main_part: str) -> Dict[str, bool]:
+    """The styles that say whether their text is hidden, directly or through the style they're based on."""
+    part = next((part for kind, part in _related(z, main_part) if kind == "styles"), "") if main_part else ""
+    root = _parse(z, part) if part in z.namelist() else None
+    styles = {style.get(f"{W}styleId"): style for style in root.iter(f"{W}style")} if root is not None else {}
+
+    def hides(name: Optional[str], seen: Tuple[str, ...] = ()) -> Optional[bool]:
+        style = styles.get(name)
+        if style is None or name in seen:
+            return None
+        own = style.find(f"{W}rPr/{W}vanish")
+        if own is not None:
+            return _on(own)
+        based = style.find(f"{W}basedOn")
+        return hides(based.get(f"{W}val"), (*seen, name)) if based is not None else None
+
+    found = {name: hides(name) for name in styles if name}
+    return {name: hidden for name, hidden in found.items() if hidden is not None}
+
+
+def _mark_hidden(root: ET.Element, hiding: Dict[str, bool]) -> None:
+    """Mark the text a style hides as hidden, the way LibreOffice prints it.
+
+    A character style that hides its text shows it again in a paragraph whose style hides it too.
+    """
+
+    def walk(el: ET.Element, hidden: bool) -> None:
+        if el.tag == f"{W}p":
+            style = el.find(f"{W}pPr/{W}pStyle")
+            hidden = style is not None and hiding.get(style.get(f"{W}val"), False)
+        elif el.tag == f"{W}r":
+            props = el.find(f"{W}rPr")
+            style = props.find(f"{W}rStyle") if props is not None else None
+            own = hiding.get(style.get(f"{W}val")) if style is not None else None
+            if (hidden if own is None else own and not hidden) and (props is None or props.find(f"{W}vanish") is None):
+                if props is None:
+                    props = ET.Element(f"{W}rPr")
+                    el.insert(0, props)
+                ET.SubElement(props, f"{W}vanish")
+        for child in el:
+            walk(child, hidden)
+
+    walk(root, False)
 
 
 def _painted(z: zipfile.ZipFile) -> List[ET.Element]:
@@ -289,9 +341,9 @@ def _read_odt(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) -
     printed.full.append(printed.unbroken("content.xml"))
     for number, (margin, _) in enumerate(margins):
         _odt_words(margin, f"margin {number}", printed)
-        printed.repeated.append(printed.unbroken(f"margin {number}"))
+        printed.margins.append(printed.unbroken(f"margin {number}"))
     for rows in (el for el in root.iter() if el.tag.endswith("}table-header-rows")):
-        printed.repeated.append(normalise("".join(_odt_text(rows))))
+        printed.headings.append(normalise("".join(_odt_text(rows))))
     info.reformatted_printed = _find_printed_anyway(printed, pdf, info.changes)
     for margin, found in margins:
         if found:
@@ -309,6 +361,7 @@ def _read_odt(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) -
             features.add("text boxes")
         elif el.tag == f"{TEXT_NS}table" or el.tag.endswith("}table"):
             features.add("tables")
+    info.said = printed.said(pdf.pages if pdf else 1)
     info.images = len(targets)
     info.features = sorted(features)
     return info
@@ -483,7 +536,7 @@ def _paragraphs(root) -> List[Tuple[ET.Element, List[str]]]:
     return [(el, _paragraph_segments(el)) for el in _walk(root) if el.tag == f"{W}p"]
 
 
-def _docx_words(root: ET.Element, part: str, printed: Printed, repeated: bool) -> None:
+def _docx_words(root: ET.Element, part: str, printed: Printed, margin: bool) -> None:
     """The document's words in order, for evidence.py."""
     fields: List[str] = []
     full: List[str] = []
@@ -512,7 +565,7 @@ def _docx_words(root: ET.Element, part: str, printed: Printed, repeated: bool) -
                 rpr = child.find(f"{W}rPr")
                 walk(child, rpr is not None and _on(rpr.find(f"{W}vanish")))
             elif tag == f"{W}tr" and child.find(f"{W}trPr/{W}tblHeader") is not None:
-                printed.repeated.append(normalise(" ".join(t.text or "" for t in child.iter(f"{W}t"))))
+                printed.headings.append(normalise(" ".join(t.text or "" for t in child.iter(f"{W}t"))))
                 walk(child)
             elif tag == f"{W}fldSimple":
                 full.append(normalise(" ".join(t.text or "" for t in child.iter(f"{W}t"))))
@@ -524,7 +577,7 @@ def _docx_words(root: ET.Element, part: str, printed: Printed, repeated: bool) -
                 printed.add(part, CUT if apart else END if tag == f"{W}p" else "")
 
     walk(root)
-    (printed.repeated if repeated else printed.full).append("".join(full))
+    (printed.margins if margin else printed.full).append("".join(full))
 
 
 def _paragraph_segments(p) -> List[str]:
@@ -592,6 +645,7 @@ def read_pdf_content(path: Path) -> PdfContent:
     texts: List[str] = []
     images = set()
     image_pages: List[int] = []
+    unreadable: List[int] = []
 
     def walk(resources, seen) -> bool:
         if resources is None:
@@ -616,9 +670,29 @@ def read_pdf_content(path: Path) -> PdfContent:
     for number, page in enumerate(reader.pages, start=1):
         try:
             texts.append(page.extract_text() or "")
-        except Exception:  # a page pypdf can't read shouldn't stop the other checks
-            texts.append("")
+        except Exception:  # pypdf stops at some pages, such as those with Kohinoor Devanagari
+            try:
+                texts.append(reread_page(page, reader))
+            except Exception:  # a page docpdf can't read shouldn't stop the other checks
+                unreadable.append(number)
+                texts.append("")
         if walk(page.get("/Resources"), set()):
             image_pages.append(number)
     text = normalise(" ".join(texts))
-    return PdfContent(text=text, images=len(images), image_pages=image_pages, pages=len(texts))
+    return PdfContent(
+        text=text, images=len(images), image_pages=image_pages, pages=len(texts), unreadable=unreadable
+    )
+
+
+_BAR = re.compile(rb"^([\d.]+) [\d.]+ m \1 [\d.]+ l S\s*$", re.M)  # a thin upright line
+
+
+def has_bar(path: Path) -> bool:
+    """Whether LibreOffice drew a bar in the margin beside a tracked change."""
+    from pypdf import PdfReader
+
+    try:
+        contents = (page.get_contents() for page in PdfReader(str(path)).pages)
+        return any(_BAR.search(drawn.get_data()) for drawn in contents if drawn is not None)
+    except Exception:  # pypdf raises many types for odd files, and then docpdf has seen no bar
+        return False
