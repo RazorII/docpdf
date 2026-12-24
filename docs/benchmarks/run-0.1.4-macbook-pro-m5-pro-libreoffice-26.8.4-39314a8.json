@@ -1,0 +1,4919 @@
+{
+ "schema": 1,
+ "dataset": {
+  "id": "happendev/office-render-corpus",
+  "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+ },
+ "list_sha256": "758199a12a63c612a13be1d3a0aadb9828fc82ecc9b143f9e5fc1a2e83385eb2",
+ "date": "2026-12-23",
+ "tool": {
+  "docpdf": "0.1.4",
+  "libreoffice": "26.8.4"
+ },
+ "machine": {
+  "name": "MacBook Pro",
+  "chip": "Apple M5 Pro",
+  "memory_gb": 64
+ },
+ "figures": {
+  "documents": 500,
+  "failed": 0,
+  "with_a_word_pdf": 495,
+  "false_page_warnings": 37,
+  "same_pages": 85.3,
+  "caught": 83.6,
+  "no_warning": 66.0,
+  "other_fonts": 0.212,
+  "seconds": null
+ },
+ "documents": [
+  {
+   "document": "4113-docx.docx",
+   "word_pages": 21,
+   "pages": 21,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2460-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4918-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4273-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4405-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2708-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3236-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0274-docx.docx",
+   "word_pages": 23,
+   "pages": 23,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0510-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4564-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3729-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1488-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2259-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1480-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4989-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3751-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2346-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1315-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4359-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0288-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0354-docx.docx",
+   "word_pages": 31,
+   "pages": 30,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2566-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0110-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4345-docx.docx",
+   "word_pages": 44,
+   "pages": 44,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1467-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0322-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2396-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4003-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 2,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0695-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4450-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3506-docx.docx",
+   "word_pages": 13,
+   "pages": 13,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0391-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2133-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1668-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2896-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3962-docx.docx",
+   "word_pages": 3,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4653-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4052-docx.docx",
+   "word_pages": 23,
+   "pages": 24,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 4,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0503-docx.docx",
+   "word_pages": 12,
+   "pages": 13,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0275-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4826-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4903-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0707-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1843-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1014-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3126-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4337-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4736-docx.docx",
+   "word_pages": 28,
+   "pages": 29,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4779-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2513-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2038-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4746-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2070-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4724-docx.docx",
+   "word_pages": 22,
+   "pages": 23,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0702-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1205-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4814-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4599-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3367-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4317-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4545-docx.docx",
+   "word_pages": 4,
+   "pages": 5,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "2856-docx.docx",
+   "word_pages": 30,
+   "pages": 31,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3707-docx.docx",
+   "word_pages": 15,
+   "pages": 15,
+   "warnings": 2,
+   "page_warning": false,
+   "other_fonts": 6,
+   "problems": [
+    "fonts were swapped",
+    "a picture is missing"
+   ]
+  },
+  {
+   "document": "1041-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3370-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1715-docx.docx",
+   "word_pages": 20,
+   "pages": 20,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3980-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4627-docx.docx",
+   "word_pages": 18,
+   "pages": 18,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4249-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4291-docx.docx",
+   "word_pages": 13,
+   "pages": 13,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2843-docx.docx",
+   "word_pages": 17,
+   "pages": 17,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4501-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0403-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2443-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1563-docx.docx",
+   "word_pages": 3,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4794-docx.docx",
+   "word_pages": 30,
+   "pages": 31,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "2374-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4642-docx.docx",
+   "word_pages": 13,
+   "pages": 14,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0468-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4388-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3897-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0669-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3161-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4495-docx.docx",
+   "word_pages": 2,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4218-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0722-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2812-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4889-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4688-docx.docx",
+   "word_pages": null,
+   "pages": 96,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3281-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0617-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4684-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0899-docx.docx",
+   "word_pages": 9,
+   "pages": 10,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1177-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1310-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4777-docx.docx",
+   "word_pages": 25,
+   "pages": 24,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "2953-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0311-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2573-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1602-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2254-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1652-docx.docx",
+   "word_pages": 6,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2647-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2871-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4874-docx.docx",
+   "word_pages": 27,
+   "pages": 27,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4293-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3075-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2700-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2767-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2265-docx.docx",
+   "word_pages": 15,
+   "pages": 18,
+   "warnings": 3,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3386-docx.docx",
+   "word_pages": 1,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0979-docx.docx",
+   "word_pages": 11,
+   "pages": 12,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0261-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1316-docx.docx",
+   "word_pages": 26,
+   "pages": 25,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4408-docx.docx",
+   "word_pages": 19,
+   "pages": 19,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1089-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4383-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2280-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1265-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0357-docx.docx",
+   "word_pages": 21,
+   "pages": 21,
+   "warnings": 2,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0165-docx.docx",
+   "word_pages": 2,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1845-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3334-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0731-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3243-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4384-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4551-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4901-docx.docx",
+   "word_pages": 53,
+   "pages": 53,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 3,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1395-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3179-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2615-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3999-docx.docx",
+   "word_pages": 10,
+   "pages": 12,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 4,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "2498-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3976-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4018-docx.docx",
+   "word_pages": 4,
+   "pages": 5,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3699-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1440-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1215-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1545-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3248-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0533-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2503-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2017-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2116-docx.docx",
+   "word_pages": 14,
+   "pages": 14,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3008-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4849-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2976-docx.docx",
+   "word_pages": 56,
+   "pages": 55,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2623-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1797-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3560-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0953-docx.docx",
+   "word_pages": 11,
+   "pages": 12,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0316-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1034-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "2883-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4859-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1904-docx.docx",
+   "word_pages": 2,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3610-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4601-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2366-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1838-docx.docx",
+   "word_pages": 11,
+   "pages": 11,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1344-docx.docx",
+   "word_pages": 33,
+   "pages": 33,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 2,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4389-docx.docx",
+   "word_pages": 14,
+   "pages": 14,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1878-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2073-docx.docx",
+   "word_pages": 19,
+   "pages": 19,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3476-docx.docx",
+   "word_pages": null,
+   "pages": 99,
+   "warnings": 3,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0574-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4184-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0478-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1523-docx.docx",
+   "word_pages": 58,
+   "pages": 59,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3007-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4772-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4177-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4496-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3420-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0998-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4093-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4366-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4673-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0119-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1259-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4006-docx.docx",
+   "word_pages": 10,
+   "pages": 11,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 4,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3016-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 2,
+   "page_warning": false,
+   "other_fonts": 2,
+   "problems": [
+    "fonts were swapped",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3331-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1779-docx.docx",
+   "word_pages": 18,
+   "pages": 18,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2106-docx.docx",
+   "word_pages": 5,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1495-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3252-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1032-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4738-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3061-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0631-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1623-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2710-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3959-docx.docx",
+   "word_pages": 29,
+   "pages": 29,
+   "warnings": 2,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3862-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1641-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1386-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1711-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4615-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2619-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4704-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2420-docx.docx",
+   "word_pages": 6,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3695-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4081-docx.docx",
+   "word_pages": 3,
+   "pages": 5,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3955-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0684-docx.docx",
+   "word_pages": 30,
+   "pages": 31,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2790-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3448-docx.docx",
+   "word_pages": 8,
+   "pages": 10,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4061-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2308-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0903-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0999-docx.docx",
+   "word_pages": 15,
+   "pages": 15,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1842-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0480-docx.docx",
+   "word_pages": 12,
+   "pages": 13,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1210-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3408-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1278-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4693-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3856-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3558-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4468-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0678-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4103-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3270-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0637-docx.docx",
+   "word_pages": 17,
+   "pages": 17,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4895-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0260-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1400-docx.docx",
+   "word_pages": 3,
+   "pages": 5,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3669-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1500-docx.docx",
+   "word_pages": 23,
+   "pages": 22,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0003-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3832-docx.docx",
+   "word_pages": 14,
+   "pages": 14,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0588-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0416-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3754-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3532-docx.docx",
+   "word_pages": 14,
+   "pages": 13,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1993-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2840-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3717-docx.docx",
+   "word_pages": 35,
+   "pages": 34,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0161-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1312-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0390-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2717-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0577-docx.docx",
+   "word_pages": 16,
+   "pages": 16,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "a picture is missing"
+   ]
+  },
+  {
+   "document": "0450-docx.docx",
+   "word_pages": 20,
+   "pages": 21,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "a picture is missing"
+   ]
+  },
+  {
+   "document": "3994-docx.docx",
+   "word_pages": null,
+   "pages": 75,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 3,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3654-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3438-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3776-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4243-docx.docx",
+   "word_pages": 24,
+   "pages": 24,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1861-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0332-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0431-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "2846-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0270-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3065-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2165-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0005-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0692-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0151-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3884-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4239-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3563-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2432-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3241-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3825-docx.docx",
+   "word_pages": 35,
+   "pages": 36,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0969-docx.docx",
+   "word_pages": 14,
+   "pages": 14,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2810-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1986-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4952-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4477-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3743-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3716-docx.docx",
+   "word_pages": 34,
+   "pages": 34,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3771-docx.docx",
+   "word_pages": 19,
+   "pages": 19,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0054-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0498-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1638-docx.docx",
+   "word_pages": 13,
+   "pages": 14,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0276-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2120-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4187-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3619-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1720-docx.docx",
+   "word_pages": 7,
+   "pages": 9,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4608-docx.docx",
+   "word_pages": 15,
+   "pages": 15,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0853-docx.docx",
+   "word_pages": 18,
+   "pages": 18,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4940-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3254-docx.docx",
+   "word_pages": 28,
+   "pages": 29,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2824-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3607-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0492-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3407-docx.docx",
+   "word_pages": 21,
+   "pages": 21,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 4,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3076-docx.docx",
+   "word_pages": 6,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4905-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0633-docx.docx",
+   "word_pages": 38,
+   "pages": 40,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1658-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3990-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0352-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1920-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2845-docx.docx",
+   "word_pages": 26,
+   "pages": 24,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1239-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4926-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2109-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2352-docx.docx",
+   "word_pages": 23,
+   "pages": 23,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "2770-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0437-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3577-docx.docx",
+   "word_pages": 6,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2299-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0957-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1414-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0268-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3362-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0830-docx.docx",
+   "word_pages": 20,
+   "pages": 20,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1120-docx.docx",
+   "word_pages": 31,
+   "pages": 30,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0961-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0630-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4737-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0991-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4723-docx.docx",
+   "word_pages": 15,
+   "pages": 16,
+   "warnings": 3,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0922-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3589-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0317-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4284-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0822-docx.docx",
+   "word_pages": null,
+   "pages": 176,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4375-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0941-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4118-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1912-docx.docx",
+   "word_pages": 20,
+   "pages": 20,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2222-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0730-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4900-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1992-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0522-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0336-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3807-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3899-docx.docx",
+   "word_pages": 13,
+   "pages": 13,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4139-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0815-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3332-docx.docx",
+   "word_pages": 19,
+   "pages": 19,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4716-docx.docx",
+   "word_pages": 28,
+   "pages": 29,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4980-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3585-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3222-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1662-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0502-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4861-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3996-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4907-docx.docx",
+   "word_pages": 22,
+   "pages": 22,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "0942-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3675-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3812-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1608-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4015-docx.docx",
+   "word_pages": 18,
+   "pages": 20,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4437-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3349-docx.docx",
+   "word_pages": 17,
+   "pages": 17,
+   "warnings": 3,
+   "page_warning": false,
+   "other_fonts": 2,
+   "problems": [
+    "fonts were swapped",
+    "text is missing",
+    "a picture is missing"
+   ]
+  },
+  {
+   "document": "1166-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1234-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4626-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4005-docx.docx",
+   "word_pages": 11,
+   "pages": 13,
+   "warnings": 3,
+   "page_warning": true,
+   "other_fonts": 3,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3881-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3273-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2180-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4478-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3322-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0597-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4339-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "2143-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4301-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0004-docx.docx",
+   "word_pages": 11,
+   "pages": 11,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0519-docx.docx",
+   "word_pages": 19,
+   "pages": 20,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2371-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2933-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0829-docx.docx",
+   "word_pages": 14,
+   "pages": 14,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0038-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 4,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0571-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2751-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1647-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1926-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0444-docx.docx",
+   "word_pages": 59,
+   "pages": 59,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0535-docx.docx",
+   "word_pages": 8,
+   "pages": 9,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "2742-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0638-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2062-docx.docx",
+   "word_pages": 22,
+   "pages": 22,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3887-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4692-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3843-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1784-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0817-docx.docx",
+   "word_pages": 3,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3487-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1916-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2048-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4004-docx.docx",
+   "word_pages": 18,
+   "pages": 21,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 2,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0337-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3110-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3696-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4970-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1946-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3397-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2417-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2402-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3579-docx.docx",
+   "word_pages": null,
+   "pages": 72,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 1,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "2029-docx.docx",
+   "word_pages": 18,
+   "pages": 18,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4656-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2015-docx.docx",
+   "word_pages": 9,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1264-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0374-docx.docx",
+   "word_pages": 25,
+   "pages": 25,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1023-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0582-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1944-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0905-docx.docx",
+   "word_pages": 17,
+   "pages": 13,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2108-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0406-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2199-docx.docx",
+   "word_pages": 27,
+   "pages": 28,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4060-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1694-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1621-docx.docx",
+   "word_pages": 5,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0652-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 2,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "4954-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1793-docx.docx",
+   "word_pages": 8,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4403-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0146-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 2,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1890-docx.docx",
+   "word_pages": 31,
+   "pages": 32,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1331-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1901-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 4,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "0865-docx.docx",
+   "word_pages": 11,
+   "pages": 12,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2401-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0804-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0415-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2889-docx.docx",
+   "word_pages": 18,
+   "pages": 18,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0030-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 2,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3566-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1419-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1525-docx.docx",
+   "word_pages": 2,
+   "pages": 3,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3660-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2440-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1174-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0472-docx.docx",
+   "word_pages": 29,
+   "pages": 29,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "2313-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3868-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4842-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0642-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4303-docx.docx",
+   "word_pages": 8,
+   "pages": 8,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0294-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0872-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4385-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3886-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2122-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4008-docx.docx",
+   "word_pages": 10,
+   "pages": 11,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 4,
+   "problems": [
+    "the page count differs",
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "3455-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2098-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4104-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4141-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1573-docx.docx",
+   "word_pages": 16,
+   "pages": 16,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1515-docx.docx",
+   "word_pages": 12,
+   "pages": 12,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "0474-docx.docx",
+   "word_pages": 5,
+   "pages": 6,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "4953-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0583-docx.docx",
+   "word_pages": 20,
+   "pages": 19,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped"
+   ]
+  },
+  {
+   "document": "1277-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1003-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4703-docx.docx",
+   "word_pages": 51,
+   "pages": 52,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "a picture is missing"
+   ]
+  },
+  {
+   "document": "3186-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2642-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2231-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4754-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1971-docx.docx",
+   "word_pages": 3,
+   "pages": 4,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "3648-docx.docx",
+   "word_pages": 6,
+   "pages": 6,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4382-docx.docx",
+   "word_pages": 16,
+   "pages": 15,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "2866-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3949-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2471-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4727-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "2441-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0159-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3324-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1004-docx.docx",
+   "word_pages": 32,
+   "pages": 32,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2434-docx.docx",
+   "word_pages": 3,
+   "pages": 3,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2167-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3756-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1808-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2865-docx.docx",
+   "word_pages": 5,
+   "pages": 6,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2407-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2327-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "3633-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2311-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1072-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "2213-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "0917-docx.docx",
+   "word_pages": 9,
+   "pages": 9,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1964-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2128-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1758-docx.docx",
+   "word_pages": 15,
+   "pages": 15,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "3424-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "1812-docx.docx",
+   "word_pages": 23,
+   "pages": 24,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1011-docx.docx",
+   "word_pages": 1,
+   "pages": 2,
+   "warnings": 2,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "4710-docx.docx",
+   "word_pages": 23,
+   "pages": 24,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "2946-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2622-docx.docx",
+   "word_pages": 10,
+   "pages": 10,
+   "warnings": 1,
+   "page_warning": true,
+   "other_fonts": 0,
+   "problems": [
+    "the page count differs"
+   ]
+  },
+  {
+   "document": "1064-docx.docx",
+   "word_pages": 1,
+   "pages": 1,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2927-docx.docx",
+   "word_pages": 7,
+   "pages": 7,
+   "warnings": 2,
+   "page_warning": false,
+   "other_fonts": 1,
+   "problems": [
+    "fonts were swapped",
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1141-docx.docx",
+   "word_pages": 2,
+   "pages": 2,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "4192-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  },
+  {
+   "document": "2351-docx.docx",
+   "word_pages": 5,
+   "pages": 5,
+   "warnings": 1,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": [
+    "text is missing"
+   ]
+  },
+  {
+   "document": "1152-docx.docx",
+   "word_pages": 4,
+   "pages": 4,
+   "warnings": 0,
+   "page_warning": false,
+   "other_fonts": 0,
+   "problems": []
+  }
+ ]
+}

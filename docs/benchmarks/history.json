@@ -1,0 +1,452 @@
+{
+  "schema": 1,
+  "tool": "docpdf",
+  "entries": [
+    {
+      "version": "0.1.1",
+      "date": "2026-12-24",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.1-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 37.2
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 1.138
+        }
+      }
+    },
+    {
+      "version": "0.1.2",
+      "date": "2026-12-24",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.2-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 73.0
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.208
+        }
+      }
+    },
+    {
+      "version": "0.1.3",
+      "date": "2026-12-24",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.3-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 66.0
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.206
+        }
+      }
+    },
+    {
+      "version": "0.1.4",
+      "date": "2026-12-23",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.4-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 66.0
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.212
+        }
+      }
+    },
+    {
+      "version": "0.1.5",
+      "date": "2026-12-23",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.5-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 66.0
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.208
+        }
+      }
+    },
+    {
+      "version": "0.1.6",
+      "date": "2026-12-23",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.6-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 66.0
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.208
+        }
+      }
+    },
+    {
+      "version": "0.1.7",
+      "date": "2026-12-23",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.7-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 66.2
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.202
+        }
+      }
+    },
+    {
+      "version": "0.1.8",
+      "date": "2026-12-23",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.8-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 66.2
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.204
+        }
+      }
+    },
+    {
+      "version": "0.1.9",
+      "date": "2026-12-23",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.9-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 66.2
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.204
+        }
+      }
+    },
+    {
+      "version": "0.1.10",
+      "date": "2026-12-23",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.10-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 67.2
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.204
+        }
+      }
+    },
+    {
+      "version": "0.1.11",
+      "date": "2026-12-24",
+      "mac": {
+        "id": "macbook-pro-m5-pro",
+        "description": "MacBook Pro, Apple M5 Pro, 64 GB"
+      },
+      "dataset": {
+        "id": "happendev/office-render-corpus",
+        "revision": "39314a8516bc5f49cafd6972ad603d21ccbf6b17"
+      },
+      "variant": "libreoffice-26.8.4",
+      "run": "docs/benchmarks/run-0.1.11-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json",
+      "metrics": {
+        "same_pages": {
+          "label": "Same number of pages as Word's PDF",
+          "unit": "%",
+          "better": "higher",
+          "value": 85.3
+        },
+        "caught": {
+          "label": "Different page counts docpdf warns about",
+          "unit": "%",
+          "better": "higher",
+          "value": 83.6
+        },
+        "no_warning": {
+          "label": "Documents without a warning",
+          "unit": "%",
+          "better": "higher",
+          "value": 68.6
+        },
+        "other_fonts": {
+          "label": "Fonts per document that it doesn't ask for",
+          "unit": "",
+          "better": "lower",
+          "value": 0.204
+        },
+        "seconds": {
+          "label": "Seconds per document",
+          "unit": "s",
+          "better": "lower",
+          "value": 1.53
+        }
+      }
+    }
+  ]
+}
