@@ -14,6 +14,7 @@ sys.path.insert(0, str(REPO / "bench"))
 import bench_corpus  # noqa: E402
 
 WORDS = "only the document says this"
+BUILD = ".1"  # LibreOffice reports a fourth number, which no published file repeats
 
 # A stand-in for docpdf: what it says about a document is in the document.
 FAKE = """
@@ -87,7 +88,7 @@ def corpus(tmp_path, monkeypatch):
     listing.write_text("\n".join(lines) + "\n", encoding="utf-8")
     fake = tmp_path / "fake.py"
     fake.write_text(FAKE, encoding="utf-8")
-    (tmp_path / "libreoffice").write_text("26.8.3", encoding="utf-8")
+    (tmp_path / "libreoffice").write_text("26.8.3" + BUILD, encoding="utf-8")
     monkeypatch.setattr(bench_corpus, "LISTING", listing)
     monkeypatch.setattr(bench_corpus.bench_conditions, "machine", lambda: dict(MACHINE, os="macOS"))
     return source, folder, listing, [sys.executable, str(fake)]
@@ -140,7 +141,7 @@ def test_a_run_counts_against_word_and_drops_nothing(corpus, tmp_path, capsys):
     text = out.read_text(encoding="utf-8")
     assert WORDS not in text and str(tmp_path) not in text
     kept = json.loads(text)
-    assert kept["tool"] == {"docpdf": "9.9.9", "libreoffice": "26.8.3"}
+    assert kept["tool"] == {"docpdf": "9.9.9", "libreoffice": "26.8.3" + BUILD}
     assert [r["document"] for r in kept["documents"]] == list(DOCUMENTS)
     assert kept["figures"] == {
         "documents": 8, "failed": 3, "with_a_word_pdf": 7, "false_page_warnings": 1,
@@ -320,7 +321,7 @@ def test_each_published_run_keeps_its_own_file(corpus, tmp_path):
     (root / "docs/benchmarks.md").write_text(
         f"<!-- bench-history:start -->\n<!-- bench-history:end -->\n{bench_corpus.START}\n{bench_corpus.END}\n")
     for version in ("26.8.3", "24.2.7"):
-        (tmp_path / "libreoffice").write_text(version)
+        (tmp_path / "libreoffice").write_text(version + BUILD)
         assert bench_corpus.run(source, tmp_path / "run.json", command, listing, jobs=2) == 0
         assert bench_corpus.publish(tmp_path / "run.json", root) == 0
     entries = json.loads((root / "docs/benchmarks/history.json").read_text(encoding="utf-8"))["entries"]

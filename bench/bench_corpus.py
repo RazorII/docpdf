@@ -321,6 +321,8 @@ def publish(path: Path, root: Path) -> int:
         return 2
     if "conditions" in kept:
         kept["conditions"] = bench_conditions.public(kept["conditions"])
+    # A LibreOffice release has three numbers. The fourth counts the builds on the way to it.
+    kept["tool"]["libreoffice"] = ".".join(kept["tool"]["libreoffice"].split(".")[:3])
     folder = root / "docs/benchmarks"
     folder.mkdir(parents=True, exist_ok=True)
     new = entry(kept)
