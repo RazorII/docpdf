@@ -82,7 +82,7 @@ def test_adding(release, capsys):
     out = capsys.readouterr().out
     assert "github.com/f-hq/f-office/releases/download/v0.14.0/" in out and "isn't notarized" in out
     assert sorted(p.name for p in release.program.parent.iterdir()) == ["LICENSE", "NOTICE", "foffice"]
-    assert release.program.stat().st_mode & 0o100
+    assert os.name == "nt" or release.program.stat().st_mode & 0o100, "Windows has no such flag"
     assert [p.name for p in addon.folder().iterdir()] == ["0.14.0"]
     assert addon.own_copies() == [release.program]
     (request,) = release.asked
