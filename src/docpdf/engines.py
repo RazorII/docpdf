@@ -1,8 +1,9 @@
 """Conversion engines.
 
 Each engine turns one document into one PDF inside a scratch folder. The CLI
-picks the most faithful engine that is installed, so adding an engine means
-adding a class here and listing it in ENGINES, best first.
+uses the first engine in ENGINES for every document, and tries the second one
+where the first got the page count wrong (second.py). Turning the order around
+means turning that one list around, after a test run of its own.
 
 Microsoft Word is the reference renderer for Word files and will go first in
 ENGINES once its automation has been tested against a licensed copy (an
@@ -18,7 +19,7 @@ import signal
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 
 class EngineError(Exception):
@@ -28,6 +29,9 @@ class EngineError(Exception):
 class Engine:
     name = ""
     label = ""
+    suffixes = (".docx", ".doc", ".rtf", ".odt")
+    # What the engine said about its own work. None for one that says nothing docpdf can use.
+    report = None
     # Set by convert() when the run worked but something the user should know
     # about happened along the way (e.g. a fallback was used).
     note: Optional[str] = None
@@ -134,11 +138,14 @@ class LibreOffice(Engine):
             shutil.rmtree(profile, ignore_errors=True)
 
 
-ENGINES = [LibreOffice]
+ENGINES = ["libreoffice", "foffice"]
 
 
 def all_engines() -> List[Engine]:
-    return [cls() for cls in ENGINES]
+    from .foffice import FOffice
+
+    classes = {cls.name: cls for cls in (LibreOffice, FOffice)}
+    return [classes[name]() for name in ENGINES]
 
 
 def get_engine(name: str) -> Engine:
@@ -186,7 +193,18 @@ def _find_soffice() -> Optional[str]:
     return None
 
 
-def _run(cmd: List[str], env: dict, timeout: float):
+def _run(cmd: List[str], env: dict, timeout: float) -> Tuple[int, str]:
+    """Exit code, and everything the program printed."""
+    code, out, _ = _finish(cmd, env, timeout, subprocess.STDOUT)
+    return code, out
+
+
+def run_apart(cmd: List[str], env: dict, timeout: float) -> Tuple[int, str, str]:
+    """Exit code, output and error output."""
+    return _finish(cmd, env, timeout, subprocess.PIPE)
+
+
+def _finish(cmd: List[str], env: dict, timeout: float, errors: int) -> Tuple[int, str, str]:
     kwargs = {}
     if os.name == "posix":
         kwargs["start_new_session"] = True
@@ -194,17 +212,21 @@ def _run(cmd: List[str], env: dict, timeout: float):
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     try:
         proc = subprocess.Popen(
-            cmd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kwargs
+            cmd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors, **kwargs
         )
     except OSError as exc:
         raise EngineError(f"couldn't start {cmd[0]}: {exc}") from exc
     try:
-        out, _ = proc.communicate(timeout=timeout)
+        out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         _kill_tree(proc)
         proc.communicate()
         raise EngineError(f"took longer than {timeout:g} s and was stopped.")
-    return proc.returncode, out.decode("utf-8", errors="replace")
+    except BaseException:  # Ctrl-C reaches docpdf only, because the converter runs in a group of its own
+        _kill_tree(proc)
+        proc.communicate()
+        raise
+    return proc.returncode, out.decode("utf-8", errors="replace"), (err or b"").decode("utf-8", errors="replace")
 
 
 def _kill_tree(proc: subprocess.Popen) -> None:

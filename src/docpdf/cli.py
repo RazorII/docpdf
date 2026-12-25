@@ -6,19 +6,22 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import sys
 import tempfile
 import time
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
-from . import __version__
+from . import __version__, addon, foffice, second
 from .checks import (
+    SourceInfo,
     fonts_not_in_pdf,
     fonts_unchecked_note,
     is_only_symbols,
+    is_same_width,
     read_pdf,
     read_source,
     stand_in_note,
@@ -27,11 +30,12 @@ from .checks import (
     unexpected_fonts,
     why_doubted,
 )
-from .content import VISUAL_TRIGGERS, has_bar, read_content, read_pdf_content
+from .content import VISUAL_TRIGGERS, ContentInfo, has_bar, read_content, read_pdf_content
 from .engines import Engine, EngineError, all_engines, get_engine
 from .evidence import Said, missing_paragraphs, normalise, snippet
 from .reread import reread
 from .tracked import Changes
+from .visible import hidden_paragraphs
 
 SUPPORTED = (".docx", ".doc", ".rtf", ".odt")
 READABLE = (".docx", ".odt")  # the ones whose text docpdf can compare with the PDF
@@ -41,13 +45,15 @@ EXIT_FAILED = 1
 EXIT_USAGE = 2
 EXIT_NO_ENGINE = 3
 EXIT_CHECK = 4
+EXIT_STOPPED = 130
 
 
 @dataclass
 class Result:
     source: str
     pdf: Optional[str] = None
-    engine: Optional[str] = None
+    engine: Optional[str] = None  # the converter that made the PDF
+    tried: List[dict] = field(default_factory=list)  # the other one, if docpdf tried two, and why it isn't its PDF
     ok: bool = False
     pages: Optional[int] = None
     expected_pages: Optional[int] = None
@@ -60,6 +66,8 @@ class Result:
     missing_text: List[str] = field(default_factory=list)
     unsure_text: List[str] = field(default_factory=list)  # headers and footers that may be missing, or may not belong
     text_checked: bool = False
+    hidden_text: List[str] = field(default_factory=list)  # in the PDF, but off the page or under a picture
+    hidden_text_checked: bool = False
     images_expected: Optional[int] = None
     images_in_pdf: Optional[int] = None
     image_pages: List[int] = field(default_factory=list)
@@ -74,6 +82,26 @@ class Result:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    """Run docpdf. Ctrl-C and a request to end stop the converter too, and clean up."""
+
+    def end(number, frame):
+        raise KeyboardInterrupt
+
+    try:
+        before = signal.signal(signal.SIGTERM, end)
+    except ValueError:  # only the main thread may do that
+        before = None
+    try:
+        return _main(argv)
+    except KeyboardInterrupt:
+        print("docpdf: stopped.", file=sys.stderr)
+        return EXIT_STOPPED
+    finally:
+        if before is not None:
+            signal.signal(signal.SIGTERM, before)
+
+
+def _main(argv: Optional[List[str]]) -> int:
     parser = argparse.ArgumentParser(
         prog="docpdf",
         description="Convert Word documents (.docx, .doc, .rtf, .odt) to PDF with the most faithful "
@@ -83,19 +111,29 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("-o", "--outdir", type=Path, help="write PDFs here (default: next to each document)")
     parser.add_argument(
         "-e", "--engine", default="auto", choices=["auto"] + [e.name for e in all_engines()],
-        help="converter to use (default: the best one installed)",
+        help="converter to use (default: LibreOffice, and f-office too where LibreOffice gets the page count wrong)",
     )
     parser.add_argument("--overwrite", action="store_true", help="replace a PDF that already exists")
     parser.add_argument("--strict", action="store_true", help="fail (exit 4) when a document gets a warning")
-    parser.add_argument("--timeout", type=float, default=180, help="seconds allowed per document (default 180)")
+    parser.add_argument("--timeout", type=float, default=180, help="seconds a converter may take for a document (default 180)")
     parser.add_argument("--json", action="store_true", help="print results as JSON")
     parser.add_argument("--engines", action="store_true", help="list the converters found on this computer")
+    parser.add_argument(
+        "--add-foffice", action="store_true",
+        help=f"download f-office {addon.VERSION}, the optional second converter, for docpdf's own use",
+    )
+    parser.add_argument("--remove-foffice", action="store_true", help="delete docpdf's own copy of f-office")
     parser.add_argument("--version", action="version", version=f"docpdf {__version__}")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         # Windows gives a pipe or a file an old encoding without most characters. One of them mustn't stop the run.
         sys.stdout.reconfigure(errors="backslashreplace")
 
+    if args.add_foffice or args.remove_foffice:
+        # On their own only, so a rule that lets "docpdf --json ..." run unasked never lets a download through.
+        if len(sys.argv[1:] if argv is None else argv) != 1:
+            parser.error("--add-foffice and --remove-foffice can't be combined with anything else")
+        return addon.add() if args.add_foffice else addon.remove()
     if args.engines:
         return _list_engines(args.json)
     if not args.files:
@@ -104,7 +142,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     engine = _pick_engine(args.engine)
     if engine is None:
         msg = (
-            "No converter found. Install LibreOffice (https://www.libreoffice.org/download/) "
+            "f-office isn't installed. See https://github.com/RazorII/docpdf#a-second-converter."
+            if args.engine == "foffice"
+            else "No converter found. Install LibreOffice (https://www.libreoffice.org/download/) "
             "and run docpdf again."
         )
         if args.json:
@@ -114,11 +154,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         return EXIT_NO_ENGINE
 
     if args.outdir:
-        args.outdir.mkdir(parents=True, exist_ok=True)
+        try:
+            args.outdir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            parser.error(f"can't make the output folder: {exc}")
 
     written: Dict[Path, Path] = {}
+    other = _Other() if args.engine == "auto" else None
     results = [
-        convert_one(path, engine, args.outdir, args.overwrite, args.timeout, written)
+        convert_one(path, engine, args.outdir, args.overwrite, args.timeout, written, other)
         for path in _without_repeats(args.files, args.outdir)
     ]
 
@@ -183,8 +227,12 @@ def convert_one(
     overwrite: bool,
     timeout: float,
     written: Optional[Dict[Path, Path]] = None,
+    other: Optional[_Other] = None,
 ) -> Result:
-    """Convert and check one document. written maps each PDF this run already made to its document."""
+    """Convert and check one document. written maps each PDF this run already made to its document.
+
+    With other, the second converter gets a try when the first one's PDF has the wrong page count.
+    """
     started = time.monotonic()
     result = Result(source=str(src), engine=engine.name)
     try:
@@ -192,6 +240,8 @@ def convert_one(
             raise EngineError("file not found.")
         if src.suffix.lower() not in SUPPORTED:
             raise EngineError(f"not a supported document type (use {', '.join(SUPPORTED)}).")
+        if src.suffix.lower() not in engine.suffixes:
+            raise EngineError(f"{engine.label} can't read {src.suffix.lower()} files. Leave out --engine for this one.")
         dest = _target(src, outdir)
         for pdf, document in (written or {}).items():
             if _same_entry(pdf, dest):  # a link is replaced, not followed, so what it points to stays
@@ -210,20 +260,28 @@ def convert_one(
             # can't trip the converter, and no lock files land next to the original.
             (tmp / "in").mkdir()
             (tmp / "out").mkdir()
+            (tmp / "out2").mkdir()
             staged = tmp / "in" / ("document" + src.suffix.lower())
             shutil.copyfile(src, staged)
+            if engine.name == "foffice":
+                _refuse_tracked_changes(src)
             produced = engine.convert(staged, tmp / "out", timeout)
             if engine.note:
                 result.warnings.append(engine.note)
                 result.problems.append("the plain renderer was used")
-            _check(result, src, produced)
+            content = _check(result, src, produced, engine)
+            if other is not None and second.PAGES in result.problems:
+                result, produced = _try_other(result, produced, src, staged, tmp / "out2", timeout, other, content)
             partial = dest.with_name(dest.name + ".docpdf-partial")
-            shutil.copyfile(produced, partial)
-            os.replace(partial, dest)
+            try:
+                shutil.copyfile(produced, partial)
+                os.replace(partial, dest)
+            finally:
+                partial.unlink(missing_ok=True)
             if written is not None:
                 written[dest] = src
         result.ok = True
-    except EngineError as exc:
+    except (EngineError, OSError) as exc:  # OSError: a folder that can't be written, a full disk
         result.error = str(exc)
         if result.pdf and not Path(result.pdf).exists():
             result.pdf = None
@@ -231,7 +289,90 @@ def convert_one(
     return result
 
 
-def _check(result: Result, src: Path, pdf: Path) -> None:
+class _Other:
+    """The second converter in a run over many documents: looked for once, and mentioned once if it's missing."""
+
+    def __init__(self) -> None:
+        self.engine = get_engine("foffice")
+        self.mentioned = False
+
+    def advice(self) -> Optional[str]:
+        """What the user could do to have it, or None when it's there, switched off, or this has been said."""
+        if self.engine.tested() or self.mentioned:
+            return None
+        self.mentioned = True
+        build = addon.build_for_this_computer()
+        how = (
+            f" docpdf --add-foffice downloads it ({build.size / 1_000_000:.0f} MB) for docpdf's own use."
+            if build and not os.environ.get("DOCPDF_FOFFICE")
+            else ""
+        )
+        if self.engine.available():
+            found = self.engine.version() or "in an unknown version"
+            return (
+                f"f-office is installed ({found}), but this docpdf was tested with {' and '.join(foffice.TESTED)} "
+                f"only, so it wasn't tried.{how}"
+            )
+        return (
+            "f-office, an optional second converter, gets some documents' pages right that LibreOffice doesn't, "
+            f"perhaps this one's too.{how}"
+            if how
+            else None
+        )
+
+
+def _try_other(
+    first: Result, first_pdf: Path, src: Path, staged: Path, workdir: Path, timeout: float, other: _Other, content
+) -> Tuple[Result, Path]:
+    """Convert with the second converter too, and return the better result with its PDF."""
+    if second.why_unsuited(src.suffix, first, content):
+        return first, first_pdf
+    advice = other.advice()
+    if advice:
+        first.notes.append(advice)
+    engine = other.engine
+    if not engine.available() or not engine.tested():
+        return first, first_pdf
+    result = Result(source=first.source, pdf=first.pdf, engine=engine.name)
+    try:
+        pdf = engine.convert(staged, workdir, min(timeout, second.LONGEST))
+        _check(result, src, pdf, engine)
+        why = second.why_refused(first, result, first_pdf, pdf)
+    except EngineError as exc:
+        first.tried = [{"engine": engine.name, "pages": None, "problems": [], "reason": str(exc)}]
+        first.notes.append(f"docpdf also tried {engine.label}, but it failed: {exc} This is LibreOffice's PDF.")
+        return first, first_pdf
+    if why:
+        first.tried = [{"engine": engine.name, "pages": result.pages, "problems": result.problems, "reason": why}]
+        first.notes.append(f"docpdf also tried {engine.label}, but kept LibreOffice's PDF: {why}.")
+        return first, first_pdf
+    result.tried = [
+        {"engine": first.engine, "pages": first.pages, "problems": first.problems, "reason": second.PAGES}
+    ]
+    result.notes.insert(
+        0,
+        f"{engine.label} made this PDF, because LibreOffice's had {first.pages} "
+        f"page{'s' if first.pages != 1 else ''} instead of {first.expected_pages}. {_UNTAGGED}",
+    )
+    return result, pdf
+
+
+_UNTAGGED = (
+    "f-office's PDFs lack accessibility tags and the document's language, which matters for screen readers. "
+    "For a PDF that has them, use --engine libreoffice."
+)
+
+
+def _refuse_tracked_changes(src: Path) -> None:
+    if read_content(src).changes:
+        raise EngineError(
+            "this document has tracked changes, and f-office would print it as if they were accepted, without a sign "
+            "of what was deleted. Leave out --engine for this one, or accept or reject the changes first."
+        )
+
+
+def _check(result: Result, src: Path, pdf: Path, engine: Engine) -> ContentInfo:
+    """Fill in the result. Returns what docpdf read in the document."""
     if pdf.stat().st_size == 0:
         raise EngineError("the converter wrote an empty PDF.")
     try:
@@ -262,8 +403,10 @@ def _check(result: Result, src: Path, pdf: Path) -> None:
             )
             result.problems.append("the page count differs")
 
-    result.fonts_checked = source.fonts_checked
-    if not source.fonts_checked:
+    result.fonts_checked = source.fonts_checked or engine.report is not None
+    if engine.report is not None:
+        _check_reported(result, source, engine)
+    elif not source.fonts_checked:
         result.notes.append(fonts_unchecked_note(src.suffix))
     else:
         substitutes = unexpected_fonts(info.fonts, source.fonts)
@@ -292,10 +435,48 @@ def _check(result: Result, src: Path, pdf: Path) -> None:
             )
             result.problems.append("fonts were swapped")
 
-    _check_content(result, src, pdf)
+    return _check_content(result, src, pdf)
 
 
-def _check_content(result: Result, src: Path, pdf: Path) -> None:
+def _check_reported(result: Result, source: SourceInfo, engine: Engine) -> None:
+    """The fonts f-office says it replaced, and what else it says went wrong."""
+    swapped = []
+    for font in engine.report.fonts:
+        if font.same_layout or is_same_width(font.asked, font.used):
+            result.stand_ins.append({"requested": font.asked, "used": font.used})
+            result.notes.append(
+                f"{font.asked} isn't on this computer, so {font.used} stood in. It has the same letter widths, so "
+                "lines and pages break as they would in the original; only the letter shapes differ slightly."
+            )
+        elif source.word_fonts is not None and font.asked not in source.word_fonts:
+            result.notes.append(f"{font.used} stands in for {font.asked}, which the document uses for no words.")
+        else:
+            swapped.append(font)
+    result.fonts_not_in_pdf = [font.asked for font in engine.report.fonts]
+    if swapped:
+        result.unexpected_fonts = list(dict.fromkeys(font.used for font in swapped))
+        pairs = "; ".join(f"{font.used} instead of {font.asked}" for font in swapped[:4])
+        more = len(swapped) - 4
+        result.warnings.append(
+            f"Fonts were swapped: the PDF uses {pairs}{f' and {more} more' if more > 0 else ''}. Install the missing "
+            f"font{'s' if len(swapped) != 1 else ''} and convert again."
+        )
+        result.problems.append("fonts were swapped")
+    if engine.report.trouble:
+        said = engine.report.trouble
+        more = len(said) - 2
+        result.warnings.append(
+            f"{engine.label} couldn't draw everything as the document has it. It said: {'; '.join(said[:2])}"
+            + (f" and {more} more message{'s' if more != 1 else ''}" if more > 0 else "")
+            + "."
+        )
+        result.problems.append(REPORTED)
+
+
+REPORTED = "the converter reported a problem"
+
+
+def _check_content(result: Result, src: Path, pdf: Path) -> ContentInfo:
     try:
         in_pdf = read_pdf_content(pdf)
     except Exception as exc:  # pypdf raises many types for odd files
@@ -329,6 +510,7 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
                     + ". A text box, header or footer may have been dropped."
                 )
                 result.problems.append("text is missing")
+            _check_hidden(result, content, in_pdf.text, pdf)
             unsure = _missing(content.unsure_paragraphs, content.said, in_pdf.text, pdf)
             result.unsure_text = _unsure(unsure, result.missing_text)
             if result.unsure_text:
@@ -360,8 +542,16 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
         if in_pdf is not None and content.changes.perhaps_bar and not content.changes.marked and has_bar(pdf):
             content.changes.mark(readable=False)
         _report_changes(result, content.changes)
+    elif result.engine == "foffice":
+        result.notes.append(
+            "docpdf can't tell whether this document has tracked changes. f-office prints a document as if they were "
+            "accepted, without saying so."
+        )
 
     reasons = list(result.problems)
+    if result.engine == "foffice":
+        # Seen in tests: page numbers that were gone, which the text check leaves out because a converter counts anew.
+        reasons.append("f-office made it, a young converter")
     reasons += [f for f in content.features if f in VISUAL_TRIGGERS]
     if not content.text_checked:
         suffix = src.suffix.lower()
@@ -371,6 +561,26 @@ def _check_content(result: Result, src: Path, pdf: Path) -> None:
             else f"docpdf can't look inside {suffix} files"
         )
     result.visual_check = {"suggested": bool(reasons), "reasons": reasons}
+    return content
+
+
+def _check_hidden(result: Result, content: ContentInfo, pdf_text: str, pdf: Path) -> None:
+    try:
+        hidden = hidden_paragraphs(content.paragraphs, pdf_text, pdf, content.said)
+    except Exception:  # odd files make pypdf raise many types. The other checks don't depend on this one
+        result.notes.append("docpdf couldn't check whether some of the text is off the page or covered.")
+        return
+    result.hidden_text_checked = True
+    result.hidden_text = [snippet(segments) for segments in hidden]
+    if hidden:
+        more = len(hidden) - 2
+        result.warnings.append(
+            "Some of the document's text is in the PDF, but can't be seen there: "
+            + "; ".join(f'"{s}"' for s in result.hidden_text[:2])
+            + (f" and {more} more passage{'s' if more != 1 else ''}" if more > 0 else "")
+            + ". It's off the page, or under a picture or a filled area."
+        )
+        result.problems.append("some text can't be seen")
 
 
 def _missing(paragraphs: List[List[str]], said: Said, pdf_text: str, pdf: Path) -> List[str]:
@@ -459,35 +669,35 @@ def _pick_engine(name: str) -> Optional[Engine]:
     if name != "auto":
         engine = get_engine(name)
         return engine if engine.available() else None
-    for engine in all_engines():
-        if engine.available():
-            return engine
-    return None
+    first = all_engines()[0]  # the other one only helps out, so it can't take the first one's place
+    return first if first.available() else None
 
 
 def _list_engines(as_json: bool) -> int:
     rows = []
     for engine in all_engines():
-        rows.append(
-            {
-                "name": engine.name,
-                "label": engine.label,
-                "available": engine.available(),
-                "location": engine.location(),
-                "version": engine.version() if engine.available() else None,
-            }
-        )
+        row = {
+            "name": engine.name,
+            "label": engine.label,
+            "available": engine.available(),
+            "location": engine.location(),
+            "version": engine.version() if engine.available() else None,
+        }
+        if engine.name == "foffice":
+            row["tested"] = engine.tested()  # auto uses it only then
+        rows.append(row)
     if as_json:
         print(json.dumps({"engines": rows}, indent=2))
     else:
-        print("Converters, best first (auto uses the first one available):")
+        print("Converters (docpdf uses LibreOffice, and tries f-office where the page count comes out wrong):")
         for row in rows:
             if row["available"]:
                 version = f" {row['version']}" if row["version"] else ""
-                print(f"  {row['label']}{version}: {row['location']}")
+                unused = "" if row.get("tested", True) else " (not a version docpdf was tested with, so not used)"
+                print(f"  {row['label']}{version}: {row['location']}{unused}")
             else:
-                print(f"  {row['label']}: not installed")
-    return EXIT_OK if any(r["available"] for r in rows) else EXIT_NO_ENGINE
+                print(f"  {row['label']}: not installed" + (" (optional)" if "tested" in row else ""))
+    return EXIT_OK if rows[0]["available"] else EXIT_NO_ENGINE
 
 
 def _print_human(r: Result) -> None:

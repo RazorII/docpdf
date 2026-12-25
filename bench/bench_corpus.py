@@ -119,12 +119,16 @@ def fetch(folder: Path, base: str, rows: list) -> int:
 # --- run
 
 
+# LibreOffice alone, so the figures stay comparable from release to release, whatever else is installed.
+ENGINE = ("--engine", "libreoffice")
+
+
 def convert(command: list, source: Path, out: Path) -> dict:
     """docpdf's JSON result for one document, with the seconds from its start to its exit."""
     began = time.monotonic()
     try:
         done = subprocess.run(
-            [*command, "--json", "--overwrite", "--timeout", str(TIMEOUT), "-o", str(out), str(source)],
+            [*command, "--json", "--overwrite", *ENGINE, "--timeout", str(TIMEOUT), "-o", str(out), str(source)],
             capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT + GRACE, stdin=subprocess.DEVNULL,
         )
         result = json.loads(done.stdout)["results"][0]
@@ -191,7 +195,7 @@ def tool(command: list) -> dict:
     """The versions of docpdf and of the LibreOffice it uses."""
     version = subprocess.run([*command, "--version"], capture_output=True, text=True, check=True).stdout.split()[-1]
     said = subprocess.run([*command, "--engines", "--json"], capture_output=True, text=True, check=True).stdout
-    office = next(e for e in json.loads(said)["engines"] if e["available"])
+    office = next(e for e in json.loads(said)["engines"] if e["name"] == "libreoffice")
     return {"docpdf": version, "libreoffice": office["version"]}
 
 

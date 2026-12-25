@@ -25,7 +25,8 @@ if "--version" in args:
     print("docpdf 9.9.9")
 elif "--engines" in args:
     version = Path(__file__).with_name("libreoffice").read_text()
-    print(json.dumps({"engines": [{"available": False, "version": None}, {"available": True, "version": version}]}))
+    print(json.dumps({"engines": [{"name": "foffice", "available": True, "version": "0"},
+                                  {"name": "libreoffice", "available": True, "version": version}]}))
 else:
     with open(Path(__file__).with_name("calls"), "a") as calls:
         print(*args, file=calls)
@@ -225,6 +226,7 @@ def test_a_docpdf_that_hangs_is_a_failure(corpus, tmp_path, monkeypatch):
     result = bench_corpus.convert(command, source / "hang.docx", tmp_path)
     assert result["failed"] == "docpdf hung" and 2 <= result["seconds"] < 20
     assert "--timeout 1 " in (tmp_path / "calls").read_text()
+    assert all("--engine libreoffice " in call for call in (tmp_path / "calls").read_text().splitlines())
 
 
 def test_seconds_come_from_all_documents_or_none():

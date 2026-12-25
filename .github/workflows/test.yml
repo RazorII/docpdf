@@ -48,6 +48,17 @@ jobs:
         run: docpdf --engines
       - name: Tests
         run: python -m pytest -v
+      # The optional second converter, fetched the way a user does it: this also tests the download, its checksum and
+      # that the program starts on each system.
+      - name: Tests with f-office
+        shell: bash
+        env:
+          DOCPDF_TEST_FOFFICE: "1"
+        run: |
+          docpdf --add-foffice
+          docpdf --engines
+          python -m pytest -v tests/test_real_foffice.py
+          docpdf --remove-foffice
 
   # The wheel this commit builds, made as provenance.yml rebuilds it from a release's tag. ci-ok passes its SHA-256 on
   # to scripts/release.sh, which won't publish a wheel that GitHub's Mac doesn't build too.

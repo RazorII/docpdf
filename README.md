@@ -14,10 +14,13 @@ Most headless converters stop at "a PDF came out". docpdf also checks the things
 - **Page count.** Word records how many pages a .docx had when it was last saved. If the PDF has a different count, the layout shifted. Sometimes the recorded count can't be right, such as "1 page" for a document with ten page breaks. Then docpdf prints a note instead of comparing.
 - **Fonts.** If the PDF contains a font the document never asked for, the converter couldn't find the right one and swapped in a lookalike. That changes line breaks, spacing and often the page count.
 - **Text.** Every paragraph of the document, including footnotes, text boxes and the headers and footers it prints, has to be findable in the PDF's text. A dropped text box or letterhead shows up here. Some headers and footers docpdf can't be sure about: when one of those isn't in the PDF, it prints a note. [SUPPORT.md](SUPPORT.md#known-and-planned) says which.
+- **Text nobody can see.** Text can be in the PDF and still not be on the page: printed below its edge, or covered by a logo or a filled box. A text search finds it, a reader doesn't, so docpdf checks where it stands.
 - **Pictures.** The PDF has to hold at least as many pictures as the document places, so a lost logo or signature image doesn't slip through.
 - **Tracked changes.** If the document has tracked changes and the PDF shows them, docpdf says so. Otherwise a contract can go out with the old price struck through beside the new one.
 
 Any of these prints a warning. With `--strict` docpdf then exits with code 4, so a script can stop before a bad PDF goes to print.
+
+When the page count is wrong, docpdf can also try a [second converter](#a-second-converter), if it's there, and keep the better PDF.
 
 docpdf also says when the pages are worth a look. Pictures, text boxes, drawn shapes, floating objects, columns and charts are where a converter is most likely to put something in the wrong place, and no automatic check sees a logo that moved. When a document has any of them, or a check failed, the output ends with `Worth a look at the pages:` and the reasons (`visual_check` in `--json`, with `image_pages` listing the pages that hold pictures).
 
@@ -47,16 +50,16 @@ The cause is a macOS trap. With `--headless`, LibreOffice switches to a renderer
 You need Python 3.10 or newer and **LibreOffice, which is required**: docpdf converts with it and can't convert anything without it.
 
 ```
-uv tool install https://github.com/RazorII/docpdf/releases/download/v0.1.12/docpdf-0.1.12-py3-none-any.whl
+uv tool install https://github.com/RazorII/docpdf/releases/download/v0.2.0/docpdf-0.2.0-py3-none-any.whl
 ```
 
 or with pipx:
 
 ```
-pipx install https://github.com/RazorII/docpdf/releases/download/v0.1.12/docpdf-0.1.12-py3-none-any.whl
+pipx install https://github.com/RazorII/docpdf/releases/download/v0.2.0/docpdf-0.2.0-py3-none-any.whl
 ```
 
-The wheel is attached to the [v0.1.12 release](https://github.com/RazorII/docpdf/releases/tag/v0.1.12), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.1.12-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
+The wheel is attached to the [v0.2.0 release](https://github.com/RazorII/docpdf/releases/tag/v0.2.0), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.2.0-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
 
 LibreOffice:
 
@@ -76,6 +79,7 @@ docpdf *.docx -o pdfs/             # several at once, into another folder
 docpdf letter.doc --strict         # exit 4 if there's a warning
 docpdf contract.docx --json        # machine-readable results
 docpdf --engines                   # list the converters installed
+docpdf --add-foffice               # add the optional second converter
 ```
 
 An existing PDF is never replaced unless you pass `--overwrite`. The original document is never touched: docpdf converts a copy in a temporary folder.
@@ -106,14 +110,45 @@ In `--json`, `tracked_changes` counts the changes (`inserted`, `deleted`, `moved
 
 ## Converters
 
-docpdf uses the most faithful converter installed, best first.
+LibreOffice converts every document. f-office is optional and only gets a second try.
 
 | Converter | macOS | Windows | Linux |
 |---|---|---|---|
-| LibreOffice | yes | yes | yes |
+| LibreOffice (required) | yes | yes | yes |
+| [f-office](https://github.com/f-hq/f-office) (optional) | yes | yes, not on ARM | yes, not on musl (Alpine) |
 | Microsoft Word | planned | planned | n/a |
 
 Word is the reference renderer for Word files, so it will go first once its automation has been tested against a licensed copy. Without a Microsoft 365 subscription, Word for Mac runs read-only and refuses to save, PDF included (tested with Word 16.114 on macOS 27). If you have a licensed Word on a Mac or on Windows and would like to help test, please open an issue.
+
+### A second converter
+
+LibreOffice sometimes breaks lines or pages in other places than Word, and the PDF gets a page more or less. For those documents docpdf can also try [f-office](https://github.com/f-hq/f-office), a separate open-source program (MIT licence) by other people. You add it once:
+
+```
+docpdf --add-foffice
+```
+
+That downloads f-office 0.14.0 (about 33 MB) from its GitHub release, checks the file against the SHA-256 written into docpdf, and puts the program and its licence into docpdf's own folder. Nothing goes on your PATH, and an f-office you installed yourself isn't touched. `docpdf --remove-foffice` deletes docpdf's copy again. Converting itself still uses no network.
+
+From then on, when LibreOffice's PDF doesn't have the page count Word stored, docpdf makes a second PDF with f-office. It keeps that one only when:
+
+- it has the page count Word stored,
+- no text is missing or hidden and no picture is missing that LibreOffice's PDF shows,
+- it has no fewer links and bookmarks than LibreOffice's PDF,
+- LibreOffice's PDF doesn't have the right font where f-office swapped it for another,
+- and f-office reported no trouble.
+
+Otherwise you get LibreOffice's PDF, as without f-office. A note says which one it was. In `--json`, a result's `engine` is the converter whose PDF you got, and `tried` is the other one with the reason.
+
+What to know before you add it:
+
+- **f-office is young.** Its first release came out on 29 November 2026, and it changes fast. docpdf only uses the version it was tested with on its own, and says so when it finds another.
+- **Look at the pages.** docpdf checks the text, pictures, links and page count, not every line and colour. In tests, a few of the PDFs docpdf kept had small faults that LibreOffice's didn't have: a page number under a table's shading, chart bars in one colour instead of several, a table without its right edge. docpdf suggests a look at every PDF from f-office.
+- **Its PDFs have no accessibility tags and no document language**, which LibreOffice's have. If your PDFs need them, for a screen reader or a public authority, don't add it, or use `--engine libreoffice`.
+- **It doesn't get every document.** `.doc`, `.rtf` and `.odt` files, documents with tracked changes, documents with scripts other than Latin, Greek and Cyrillic, and documents where one numbered list runs through the text and a text box always stay with LibreOffice.
+- **Its Mac program isn't notarized by Apple.** The checksum is what tells docpdf that it's the right file.
+
+`--engine libreoffice` leaves f-office out, and so does setting `DOCPDF_FOFFICE` to a path that doesn't exist. If you've installed a tested version of f-office yourself, docpdf uses that without `--add-foffice`. `DOCPDF_FOFFICE` can also name the `foffice` program to use, and then docpdf looks at no other. `--engine foffice` converts with f-office alone, `.docx` and `.doc` only.
 
 ## Benchmarks
 
@@ -166,7 +201,7 @@ Ask questions in [Discussions](https://github.com/RazorII/docpdf/discussions/cat
 
 ## Privacy
 
-docpdf collects nothing and sends nothing anywhere; documents are converted on your own machine. See [PRIVACY.md](PRIVACY.md).
+docpdf collects nothing and sends nothing anywhere; documents are converted on your own machine. The one download it can make is f-office, when you run `docpdf --add-foffice`. See [PRIVACY.md](PRIVACY.md).
 
 ## License
 

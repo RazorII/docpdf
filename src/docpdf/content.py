@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .evidence import CUT, END, Printed, Said, missing_text, normalise, shows
+from .evidence import CUT, END, OTHER_SCRIPTS, Printed, Said, missing_text, normalise, shows
 from .reread import reread_page
 from .tracked import (
     DRAW,
@@ -81,6 +81,8 @@ class ContentInfo:
     changes: Optional[Changes] = None  # tracked changes, or None when docpdf can't look
     reformatted_printed: Optional[bool] = None  # deleted words with changed formatting. None: can't be told
     said: Said = Said()
+    other_scripts: Optional[bool] = None  # letters beyond Latin, Greek and Cyrillic. None when docpdf can't look
+    shares_numbering: bool = False  # one numbered list runs through the body and a text box
 
 
 @dataclass
@@ -147,6 +149,14 @@ def _read_docx(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) 
             info.notes.append(NO_MAIN_PART)
         elif main.tag != f"{W}document":
             return ContentInfo(notes=[STRICT])
+        painted = _painted(z)
+        everything = [words for root in [*roots.values(), *painted] for words in root.itertext()]
+        labels, counts = _list_labels(z, main_part)
+        everything += labels + [_symbol(s) for root in roots.values() for s in root.iter(f"{W}sym")]
+        counts |= {el.get(f"{W}fmt") for root in roots.values() for el in root.iter(f"{W}pgNumType")} - {None}
+        counts |= {el.get(f"{W}val") for root in roots.values() for el in root.iter(f"{W}numFmt")}
+        info.other_scripts = not counts <= _LATIN_COUNTS or any(map(OTHER_SCRIPTS.search, everything))
+        info.shares_numbering = main is not None and _shares_numbering(z, main_part, main)
         hidden = docx_hides_changes(settings)
         noted = _note_references(main)
         hiding = _hiding_styles(z, main_part)
@@ -157,7 +167,7 @@ def _read_docx(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) 
         info.changes = Changes(hidden=hidden) if main is not None else None
         for part, root in roots.items():
             _docx_words(root, part, printed, margin=kinds[part] in _MARGINS)
-        printed.painted += [normalise(" ".join(root.itertext())) for root in _painted(z)]
+        printed.painted += [normalise(" ".join(root.itertext())) for root in painted]
         info.reformatted_printed = _find_printed_anyway(printed, pdf, info.changes)
         sure, unsure = _printed_margins(main, settings, _rels(z, main_part), pdf.pages if pdf else 1)
         for part, root in roots.items():
@@ -237,6 +247,71 @@ def _parts(z: zipfile.ZipFile) -> Tuple[str, Dict[str, str], Optional[ET.Element
         elif part in names and kind == "settings":
             settings = _parse(z, part)
     return main_part, kinds, settings
+
+
+# Word's names for the ways to count that need no other letters than Latin ones.
+_LATIN_COUNTS = {
+    "bullet", "none", "decimal", "decimalZero", "upperRoman", "lowerRoman", "upperLetter", "lowerLetter", "ordinal",
+    "cardinalText", "ordinalText", "numberInDash", "hex", "chicago", "custom",
+}
+
+
+def _list_labels(z: zipfile.ZipFile, main_part: str) -> Tuple[List[str], set]:
+    """The words that stand in front of list items, which aren't in the text, and the ways the lists count."""
+    part = dict(_related(z, main_part)).get("numbering") if main_part else None
+    root = _parse(z, part) if part else None
+    if root is None:
+        return [], set()
+    counts = {el.get(f"{W}val") for el in root.iter(f"{W}numFmt")}
+    return [text.get(f"{W}val") or "" for text in root.iter(f"{W}lvlText")], counts
+
+
+def _symbol(el: ET.Element) -> str:
+    try:
+        return chr(int(el.get(f"{W}char") or "", 16))
+    except (ValueError, OverflowError):
+        return ""
+
+
+def _shares_numbering(z: zipfile.ZipFile, main_part: str, main: ET.Element) -> bool:
+    """Whether paragraphs in the body and in a text box belong to one numbered list.
+
+    Word counts them apart. f-office 0.14.0 goes on counting, so the text box starts with the wrong number.
+    """
+    related = dict(_related(z, main_part))
+    numbering, styles = (_parse(z, related[kind]) if kind in related else None for kind in ("numbering", "styles"))
+    if numbering is None:
+        return False
+    counting = {
+        kind.get(f"{W}abstractNumId")
+        for kind in numbering.iter(f"{W}abstractNum")
+        if any(form.get(f"{W}val") not in ("bullet", "none") for form in kind.iter(f"{W}numFmt"))
+    }
+    numbered = {
+        num.get(f"{W}numId")
+        for num in numbering.iter(f"{W}num")
+        if (kind := num.find(f"{W}abstractNumId")) is not None and kind.get(f"{W}val") in counting
+    }
+    by_name = {s.get(f"{W}styleId"): s for s in styles.iter(f"{W}style")} if styles is not None else {}
+
+    def value(el: Optional[ET.Element]) -> Optional[str]:
+        return el.get(f"{W}val") if el is not None else None
+
+    def list_of(p: ET.Element) -> Optional[str]:
+        own = value(p.find(f"{W}pPr/{W}numPr/{W}numId"))
+        name, seen = value(p.find(f"{W}pPr/{W}pStyle")), set()
+        while own is None and name in by_name and name not in seen:
+            seen.add(name)
+            own = value(by_name[name].find(f"{W}pPr/{W}numPr/{W}numId"))
+            name = value(by_name[name].find(f"{W}basedOn"))
+        return own
+
+    boxed = {id(p) for box in _walk(main) if box.tag == f"{W}txbxContent" for p in _walk(box) if p.tag == f"{W}p"}
+    lists: Tuple[set, set] = (set(), set())
+    for p in _walk(main):
+        if p.tag == f"{W}p":
+            lists[id(p) in boxed].add(list_of(p))
+    return bool(lists[0] & lists[1] & numbered)
 
 
 def _hiding_styles(z: zipfile.ZipFile, main_part: str) -> Dict[str, bool]:

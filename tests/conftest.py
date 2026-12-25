@@ -79,6 +79,12 @@ def make_rtf(path: Path, text: str, font: str = "Liberation Serif") -> Path:
     return path
 
 
+@pytest.fixture(autouse=True)
+def no_foffice(monkeypatch, tmp_path_factory):
+    """Whatever is installed here, a test gets f-office only when it brings one."""
+    monkeypatch.setenv("DOCPDF_FOFFICE", str(tmp_path_factory.getbasetemp() / "no f-office here"))
+
+
 @pytest.fixture
 def libreoffice():
     engine = LibreOffice()

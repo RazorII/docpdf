@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, Optional, Set
 
+from .evidence import OTHER_SCRIPTS
+
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 EP = "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}"
@@ -55,6 +57,8 @@ class SourceInfo:
     application: Optional[str] = None  # e.g. "Microsoft Office Word"
     fonts: Set[str] = field(default_factory=set)  # font families the document asks for
     uses: Dict[str, int] = field(default_factory=dict)  # how often each font is set, to rank them
+    # Fonts set on words, not only on symbols or as the default for a script the document doesn't use. None: unknown.
+    word_fonts: Optional[Set[str]] = None
     fonts_checked: bool = False  # False when the format can't be read (e.g. binary .doc)
     pages_note: Optional[str] = None  # why a stored page count was ignored
 
@@ -122,10 +126,9 @@ def _read_ooxml(path: Path) -> SourceInfo:
                                 theme[kind + "Ascii"] = face
                 break
 
-        for name in names:
-            if not _OOXML_FONT_PARTS.match(name):
-                continue
-            root = ET.fromstring(z.read(name))
+        roots = {name: ET.fromstring(z.read(name)) for name in names if _OOXML_FONT_PARTS.match(name)}
+        info.word_fonts = _word_fonts(roots, theme)
+        for name, root in roots.items():
             if name == "word/fontTable.xml":
                 for font in root.iter(f"{W}font"):
                     _add(info, font.get(f"{W}name"), weight=0)
@@ -140,6 +143,44 @@ def _read_ooxml(path: Path) -> SourceInfo:
                 _add(info, sym.get(f"{W}font"), weight)
     info.fonts_checked = bool(info.fonts)
     return info
+
+
+def _word_fonts(roots: Dict[str, ET.Element], theme: Dict[str, str]) -> Set[str]:
+    """The fonts that words may be set in: all but those only symbols use, or only a script the document doesn't have.
+
+    A form's check boxes name MS Gothic, and every Word file names an East Asian default font. Another font in their
+    place moves no words.
+    """
+    texts = [root for name, root in roots.items() if _OOXML_TEXT_PARTS.match(name)]
+    latin_only = not any(OTHER_SCRIPTS.search(words) for root in texts for words in root.itertext())
+    kinds = ("ascii", "hAnsi") if latin_only else _FONT_ATTRS
+    found: Set[str] = set()
+
+    def add(fonts: ET.Element) -> None:
+        for kind in kinds:
+            themed = fonts.get(f"{W}{kind}Theme" if kind != "cs" else f"{W}cstheme")
+            name = theme.get(themed or "") or fonts.get(f"{W}{kind}")
+            if name:
+                found.add(name.strip())
+
+    for name, root in roots.items():
+        if name == "word/fontTable.xml":
+            continue
+        apart = set()  # fonts set on a run without words, on a paragraph mark or on a bullet
+        for run in root.iter(f"{W}r"):
+            words = "".join(t.text or "" for t in run.iter(f"{W}t"))
+            if not words.strip() or is_only_symbols("".join(words.split())):
+                apart.update(id(fonts) for fonts in run.iter(f"{W}rFonts"))
+        for paragraph in root.iter(f"{W}p"):
+            apart.update(id(fonts) for fonts in paragraph.findall(f"{W}pPr/{W}rPr/{W}rFonts"))
+        for level in root.iter(f"{W}lvl"):
+            kind = level.find(f"{W}numFmt")
+            if kind is not None and kind.get(f"{W}val") == "bullet":
+                apart.update(id(fonts) for fonts in level.iter(f"{W}rFonts"))
+        for fonts in root.iter(f"{W}rFonts"):
+            if id(fonts) not in apart:
+                add(fonts)
+    return found
 
 
 _MOST_WORDS = 700  # on a page. A full page of small print holds about that many
@@ -404,6 +445,21 @@ def stand_in_note(original: str, used: str, platform: str = sys.platform) -> str
     )
 
 
+def is_same_width(original: str, used: str) -> bool:
+    """Whether the second font is a known stand-in for the first, with the same letter widths."""
+    originals = METRIC_COMPATIBLE.get(_family_key(used), (None, ()))[1] + _SAME_WIDTHS.get(_key(used), ())
+    return _key(original) in map(_key, originals)
+
+
+# Fonts of Windows and macOS whose Latin letters are as wide as another's, measured with macOS's own copies. Arial MT
+# is Arial's name inside the font file.
+_SAME_WIDTHS = {
+    "arial": ("Helvetica", "Arial MT", "Arial Unicode MS"),
+    "helvetica": ("Arial", "Arial MT", "Arial Unicode MS"),
+    "timesnewroman": ("Times", "Times New Roman PS MT"),
+}
+
+
 def fonts_unchecked_note(suffix: str) -> str:
     """Why the font check couldn't run on this file, for a file whose fonts docpdf couldn't read."""
     if suffix.lower() == ".doc":
@@ -441,6 +497,12 @@ def unexpected_fonts(pdf_fonts: Iterable[str], requested: Iterable[str]) -> list
     """Fonts in the PDF that the document never asked for: the substitutes."""
     keys = {_key(name) for name in requested}
     return sorted({f for f in pdf_fonts if not font_was_requested(f, keys)})
+
+
+def fonts_in_pdf(pdf: Path, wanted: Iterable[str]) -> list:
+    """Which of these fonts the PDF really has."""
+    there = list(read_pdf(pdf).fonts)
+    return [name for name in wanted if any(font_was_requested(font, {_key(name)}) for font in there)]
 
 
 def fonts_not_in_pdf(pdf_fonts: Iterable[str], requested: Iterable[str], uses: Optional[Dict[str, int]] = None) -> list:

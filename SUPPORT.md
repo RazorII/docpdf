@@ -10,7 +10,7 @@ An issue is public, and an edit doesn't take anything back. So never post:
 - **The `docpdf --json` output as it is.** It holds your file paths, and the warnings can quote your document. With jq installed, this prints only the parts that are safe to post:
 
   ```
-  docpdf --json FILE -o OUTDIR | jq '.results[] | {ok, pages, expected_pages, fonts_checked, text_checked, images_expected, images_in_pdf, layout, tracked_changes, problems}'
+  docpdf --json FILE -o OUTDIR | jq '.results[] | {ok, engine, pages, expected_pages, fonts_checked, text_checked, images_expected, images_in_pdf, layout, tracked_changes, problems}'
   ```
 
 The best report is a small document you made up that shows the same problem. Type a few lines with the same layout, font and settings, and convert that. You can attach a made-up document.
@@ -23,6 +23,8 @@ We know about these already, so they need no new issue unless one behaves differ
 - **Hidden tracked changes aren't always gone.** LibreOffice prints some deleted words even when the document hides its changes. docpdf looks for them in the PDF, but it can miss very short ones and words the document also has elsewhere. Meanwhile, accept or reject the changes in the document when a deletion has to be gone.
 - **The warning about deleted text can be wrong.** docpdf goes by the words, so it can take the same words from another place, such as a cross-reference that was never updated, for the deleted ones. Meanwhile, look for them on the page.
 - **A Strict Open XML `.docx` isn't checked for text, pictures or tracked changes.** Word can save one on request, and docpdf says so in a note. Meanwhile, save it as a normal Word document.
+- **f-office's PDFs lose some things.** They have no accessibility tags and no document language, page numbers can be missing, and something can stand in the wrong place. docpdf suggests a look at the pages every time it keeps one. Meanwhile, use `--engine libreoffice` when that matters more than the page count.
+- **docpdf doesn't see every kind of hidden text.** It knows about text off the page and text under a picture or a filled box. White text on white, text cut off by a frame, and text under a slanted, rounded or see-through shape or a picture cut to a shape go unnoticed, and so does a covered passage whose words also stand elsewhere in the document. And some documents hide text themselves, such as a line under a cover picture, so the warning can come up although Word hides it too.
 - **docpdf doesn't accept or reject tracked changes.** It tells you when the PDF shows them. Meanwhile, accept or reject them in Word or LibreOffice, then convert again.
 - **`.doc` and `.rtf` files get fewer checks.** docpdf can't look inside them for text, pictures or tracked changes, and it can't read a `.doc`'s fonts either. Meanwhile, save a copy as `.docx` and convert that.
 - **A page count warning can be wrong.** docpdf compares the PDF with the page count Word saved in the document, and that count can be out of date. When it can't be right, docpdf says so in a note instead, but it doesn't recognise every case. Meanwhile, look at the last page: if the document ends where it should, the count was old.

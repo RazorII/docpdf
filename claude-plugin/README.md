@@ -13,6 +13,7 @@ Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PD
 - The plugin itself is one skill: instructions that tell Claude how to use the `docpdf` command. It has no hooks, no MCP servers and no background processes.
 - It runs one command, `docpdf`, MIT licensed, source at [github.com/RazorII/docpdf](https://github.com/RazorII/docpdf). The plugin doesn't install it: if it's missing, or older than the plugin needs, Claude tells you and points you to the install instructions in docpdf's README.
 - Conversion runs entirely on your machine. docpdf sends nothing anywhere and has no telemetry ([privacy policy](https://github.com/RazorII/docpdf/blob/main/PRIVACY.md)).
+- If f-office, an optional second converter, is there, docpdf also uses it on the same machine. The plugin never adds it.
 - To check how a PDF looks, Claude may render its pages to images on your machine and look at them.
 
 ## Examples

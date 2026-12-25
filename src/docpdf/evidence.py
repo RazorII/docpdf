@@ -17,6 +17,13 @@ from typing import Dict, Iterable, List, Optional, Set
 CUT = "\0"  # something sits here whose printed form docpdf doesn't know: a field, a note number, a picture
 END = "\n"  # a paragraph ends
 
+# Letters of any script but Latin, Greek and Cyrillic. Listed the other way round, as what is not one: accents,
+# punctuation, symbols, private characters (which symbol fonts use), maths letters and emoji belong to no script.
+OTHER_SCRIPTS = re.compile(
+    "[^\u0000-\u052f\u1c80-\u1c8f\u1d00-\u2bff\u2c60-\u2c7f\u2de0-\u2e7f\ua640-\ua69f\ua700-\ua7ff\uab30-\uab6f"
+    "\ue000-\uf8ff\ufb00-\ufb06\ufe00-\ufe0f\ufe20-\ufe2f\ufeff\ufff9-\ufffd\U0001d400-\U0001d7ff\U0001f000-\U0001faff]"
+)
+
 _ALONE = 12  # letters a passage needs to be recognised without the words around it
 _AROUND = 12  # letters taken from the words on either side
 _LONGEST = 40
