@@ -19,42 +19,45 @@ How often docpdf's PDFs have the same number of pages as Microsoft Word's own, a
 | 0.1.10 | 2026-12-23 | MacBook Pro, Apple M5 Pro, 64 GB (libreoffice-26.8.4) | `happendev/office-render-corpus` @`39314a8516bc` | 85.3 | 83.6 | 67.2 | 0.204 |  | [`run-0.1.10-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json`](benchmarks/run-0.1.10-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json) |
 | 0.1.11 | 2026-12-24 | MacBook Pro, Apple M5 Pro, 64 GB (libreoffice-26.8.4) | `happendev/office-render-corpus` @`39314a8516bc` | 85.3 | 83.6 | 68.6 | 0.204 | 1.53 | [`run-0.1.11-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json`](benchmarks/run-0.1.11-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json) |
 | 0.1.12 | 2026-12-24 | MacBook Pro, Apple M5 Pro, 64 GB (libreoffice-26.8.4) | `happendev/office-render-corpus` @`39314a8516bc` | 85.3 | 82.2 | 73.6 | 0.206 | 1.54 | [`run-0.1.12-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json`](benchmarks/run-0.1.12-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json) |
+| 0.2.0 | 2026-12-25 | MacBook Pro, Apple M5 Pro, 64 GB (libreoffice-26.8.4) | `happendev/office-render-corpus` @`39314a8516bc` | 85.3 | 82.2 | 73.0 | 0.202 |  | [`run-0.2.0-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json`](benchmarks/run-0.2.0-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json) |
 
 The chart joins a line only between runs on the same Mac and the same dataset revision (and variant, where one is named), so a changed machine or dataset starts a new line.
 <!-- bench-history:end -->
 
 ## Reading the figures
 
-- **The page counts are LibreOffice's.** LibreOffice lays out the pages, and docpdf checks the result. All these releases ran with the same LibreOffice, so every document has the same number of pages in all of them. A new LibreOffice starts a new line in the chart.
+- **The page counts are LibreOffice's.** LibreOffice lays out the pages, and docpdf checks the result. All these releases ran with the same LibreOffice, so every document has the same number of pages in all of them. That includes 0.2.0, which was measured without its optional second converter. A new LibreOffice starts a new line in the chart.
 - **0.1.2 and 0.1.3 changed what docpdf warns about.** In 0.1.2, free fonts with the same letter widths as the missing one became a note instead of a warning. 0.1.3 added the checks for missing text and pictures, so fewer documents came out without a warning. The PDFs didn't get worse.
 - **0.1.11 turned harmless font warnings into notes.** When a font the document doesn't ask for drew only symbols, such as a check box or a bullet, docpdf now prints a note. The number of documents with a font warning went from 56 to 44. The symbols still count in "Fonts per document that it doesn't ask for", so that figure stays comparable.
 - **0.1.12 took back false warnings.** docpdf no longer compares with a saved page count that can't be right, and it recognises text that is split over two places in the PDF. False page warnings went from 37 to 16, and documents with a warning about missing text from 39 to 27. The share of differences docpdf warns about went from 83.6 to 82.2 %: one of the 73 documents with a different page count had saved a count that can't be right, so docpdf no longer compares with it. The rules were found on these 500 documents, so we also tried them on 300 others from the same collection: 70.3 % without a warning became 74.3 %, and false page warnings went from 17 to 10.
+- **0.2.0 also warns about text nobody can see.** The new check found some in 6 of the 500 documents. Three of them had no other warning, so the share without a warning went from 73.6 to 73.0 %. The PDFs didn't get worse.
 - **The font figure moves a little by itself.** LibreOffice doesn't always pick the same stand-in for a missing character. One document, converted six times by the same docpdf, got an extra font in three of the PDFs. A difference of 0.01 between two releases means nothing, and "Documents without a warning" can move by a document or two with it.
-- **Only 0.1.11 and 0.1.12 are timed.** The older releases were measured in December 2026, several documents at a time on a busy Mac. Three documents each failed there with 0.1.9 and 0.1.10 and converted on a second try, which the run files mark with `"tries": 2`. A timed run gets no second try.
+- **Only 0.1.11 and 0.1.12 are timed.** The older releases were measured in December 2026, several documents at a time on a busy Mac. Three documents each failed there with 0.1.9 and 0.1.10 and converted on a second try, which the run files mark with `"tries": 2`. A timed run gets no second try. 0.2.0 was converted one document at a time, twice, but both times other programs kept the Mac too busy for a fair timing, so it has no seconds.
 
 <!-- bench-conditions:start -->
 ## Test conditions
 
 What the newest timed run ran under, recorded by `scripts/bench_conditions.py`. A run that isn't clean has no seconds per document in the table above.
 
-**docpdf 0.1.12 with LibreOffice 26.8.4**, 2026-12-24, MacBook Pro, Apple M5 Pro, 64 GB ([`run-0.1.12-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json`](benchmarks/run-0.1.12-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json)):
+**docpdf 0.2.0 with LibreOffice 26.8.4**, 2026-12-25, MacBook Pro, Apple M5 Pro, 64 GB ([`run-0.2.0-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json`](benchmarks/run-0.2.0-macbook-pro-m5-pro-libreoffice-26.8.4-39314a8.json)):
 
 | Condition | |
 |---|---|
 | The Mac | MacBook Pro, Apple M5 Pro, 18 CPU cores (6 Super, 12 Performance), 20 GPU cores, 64 GB, macOS 27.3 (26C62) |
 | Setup | on mains power, Energy Mode high power, lid open, nice 0, scheduling priority 31 |
-| Started cool and idle | yes, after waiting 2004 s |
-| Chip temperature | 54.8 °C on average, 59.9 at most |
-| Fans | 1008 rpm on average, 1509 at most |
-| System power | 17.6 W on average, 23.6 at most; 0.751 Wh per 100 documents |
-| docpdf's peak memory | 1.02 GiB (memory footprint, as Activity Monitor counts it) |
+| Started cool and idle | yes, after waiting 730 s |
+| Chip temperature | 58.2 °C on average, 63.6 at most |
+| Fans | 1461 rpm on average, 1467 at most |
+| System power | 21.8 W on average, 29.9 at most |
+| docpdf's peak memory | not published: the run wasn't clean |
 | Sensors | the Mac's own sensors, read through IOKit and the SMC, without root |
+| Not clean, so its timings, energy and memory aren't published | other processes busy in 13 % of samples (together above 8 % of the Mac's CPU, 1.44 of 18 cores) |
 <!-- bench-conditions:end -->
 
 ## What is measured
 
 - **Same number of pages as Word's PDF.** The share of documents whose PDF has as many pages as the one Word made. It covers the 495 documents that have a PDF from Word.
-- **Different page counts docpdf warns about.** Of the documents whose page count differs from Word's PDF, the share docpdf gave a page-count warning. docpdf doesn't see Word's PDF: it compares with the page count Word saved in the document. When that saved count is out of date, docpdf misses a difference or warns about a PDF that matches. The run files count those false warnings as `false_page_warnings`: 37 in every release up to 0.1.11, and 16 in 0.1.12.
+- **Different page counts docpdf warns about.** Of the documents whose page count differs from Word's PDF, the share docpdf gave a page-count warning. docpdf doesn't see Word's PDF: it compares with the page count Word saved in the document. When that saved count is out of date, docpdf misses a difference or warns about a PDF that matches. The run files count those false warnings as `false_page_warnings`: 37 in every release up to 0.1.11, and 16 since 0.1.12.
 - **Documents without a warning.** The share of all 500 documents that converted without any warning.
 - **Fonts per document that it doesn't ask for.** Fonts in the PDF that the document doesn't name and that aren't a stand-in with the same letter widths, on average. Symbols count too.
 - **Seconds per document.** From starting docpdf to its exit, with LibreOffice starting anew each time, on average. One document at a time.

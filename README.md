@@ -154,11 +154,10 @@ What to know before you add it:
 
 [![docpdf benchmarks across releases](docs/benchmarks/history.svg)](docs/benchmarks.md)
 
-500 real Word documents, converted by docpdf 0.1.12 with LibreOffice 26.8.4. For 495 of them there is a PDF made by Microsoft Word to compare with:
+500 real Word documents, converted by docpdf 0.2.0 with LibreOffice 26.8.4 alone, without the second converter. For 495 of them there is a PDF made by Microsoft Word to compare with:
 
 - 85.3 % of the 495 have the same number of pages as Word's PDF. docpdf warned about 82.2 % of the others.
-- 73.6 % of the 500 converted without any warning.
-- It took 1.5 seconds per document on a MacBook Pro with an M5 Pro.
+- 73 % of the 500 converted without any warning.
 
 The numbers for every release, the documents and how to rerun it: [docs/benchmarks.md](docs/benchmarks.md).
 
