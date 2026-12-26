@@ -163,56 +163,20 @@ def test_every_runtime_dependency_has_an_upper_bound():
 
 # --- release.sh, read
 
-def test_release_sh_is_the_release_core_with_docpdfs_gates():
-    text = (SCRIPTS / "release.sh").read_text(encoding="utf-8")
-    for line in ('[[ "$v" =~ ^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$ ]]',
-                 'src/docpdf/__init__.py',
-                 'usage: RELEASE_SCAN=\'<command> [args...]\' scripts/release.sh X.Y.Z',
-                 'read -ra scan <<< "$RELEASE_SCAN"',
-                 '"${scan[@]}" "$wheel"',
-                 'publisher="RazorII"',
-                 f'noreply="{NOREPLY}"',
-                 'head_sha="$(git rev-parse --verify \'HEAD^{commit}\')"',
-                 'range="FETCH_HEAD..$head_sha"',
-                 '\nunmoved "by the time the wheel was built"\n',
-                 '\nunmoved "right before the tag"\n',
-                 "git log --format='%an%n%cn' \"$range\"",
-                 "git log --format='%ae%n%ce' \"$range\"",
-                 'git config user.email',
-                 '"$py" -m pytest -q -p no:cacheprovider tests/test_release.py',
-                 '"$py" scripts/bench_history.py check --version "$v" || exit 1',
-                 '"$py" scripts/bench_history.py render --check || exit 1',
-                 '"$py" bench/bench_corpus.py conditions --check || exit 1',
-                 '"$py" -m pytest -q -p no:cacheprovider -rs --junitxml "$work/suite.xml" tests',
-                 'helper no-skips "$work/suite.xml" "$rc"',
-                 'repos/$slug/immutable-releases',
-                 'repos/$slug/commits/$head_sha/check-runs?per_page=100',
-                 'repos/$slug/check-runs/$id/annotations?per_page=100',
-                 '"$py" tools/build_wheel.py --commit "$head_sha" --out "$work/dist"',
-                 'git tag -a "$tag" -m "docpdf $v" "$head_sha"',
-                 "%(taggername)|%(taggeremail)",
-                 'git -c push.followTags=false push --atomic origin "$head_sha:refs/heads/main" "refs/tags/$tag"',
-                 'git ls-remote --exit-code --tags origin "refs/tags/$tag"',
-                 'gh release create "$tag" --repo "$slug" --verify-tag --draft',
-                 '[ -z "$(git status --porcelain)" ]',
-                 'git symbolic-ref --short -q HEAD',
-                 'git ls-remote --exit-code --heads origin main',
-                 'repos/$slug/releases?per_page=100',
-                 'gh release upload "$tag" "$wheel" --repo "$slug"',
-                 'gh release edit "$tag" --repo "$slug" --draft=false'):
-        assert line in text, line
-    # Nothing is uploaded over an asset, and nothing goes out before the suite, the setting, the build and the scan
-    # have passed; RELEASE_SCAN is checked before anything runs.
-    assert text.index('read -ra scan') < text.index('cd "$(git rev-parse --show-toplevel)"')
-    assert "--clobber" not in text
-    assert (text.index("helper no-skips") < text.index("immutable-releases\" >")
-            < text.index('"$py" tools/build_wheel.py --commit') < text.index('"${scan[@]}" "$wheel"')
-            < text.index('git tag -a "$tag"')
-            < text.index("gh release create"))
-    assert text.index("gh release upload") < text.index("--draft=false")
-    low = text.lower()
-    for word in ("pypi", "twine"):
-        assert word not in low, word
+def test_release_plugin_sh_has_docpdfs_settings_and_gates():
+    """scripts/release.sh is the same file in every plugin; tests/test_release_master.py tests it."""
+    text = (SCRIPTS / "release_plugin.sh").read_text(encoding="utf-8")
+    lines = [ln.split("  #")[0].rstrip() for ln in text.splitlines()]
+    assert [ln for ln in lines if re.match(r"[a-z_]+=", ln)] == [
+        "plugin=docpdf", "repo_tests=(tests)", "strict_env=()", 'allowed_skip=""', "bench_history=yes", "github_ci=yes",
+        "github_wheel=yes", "notes_file=no"]
+    gates = text[text.index("gate_environment()"):]
+    assert [ln.strip() for ln in gates.splitlines() if ln.strip() and not ln.strip().startswith("#")] == [
+        "gate_environment() { nothing; }", "gate_before_tests() {", '"$py" bench/bench_corpus.py conditions --check', "}",
+        "gate_after_tests() { nothing; }", "after_publish() { nothing; }"]
+    for text in (text, (SCRIPTS / "release.sh").read_text(encoding="utf-8")):
+        for word in ("pypi", "twine", "--clobber"):
+            assert word not in text.lower(), word
 
 
 # --- release.sh against fakes
@@ -226,10 +190,9 @@ with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as log:
     log.write("git " + " ".join(a) + "\n")
 def save():
     json.dump(state, open(state_path, "w", encoding="utf-8"))
-FIELDS = {"%an": "an", "%cn": "cn", "%ae": "ae", "%ce": "ce"}
 if a == ["rev-parse", "--show-toplevel"]:
     print(state["root"])
-elif a == ["status", "--porcelain"]:
+elif a == ["status", "--porcelain", "--untracked-files=all"]:
     sys.stdout.write(state["porcelain"])
 elif a[:3] == ["ls-remote", "--exit-code", "--heads"]:
     if state["remote_main"] == "error":
@@ -241,18 +204,23 @@ elif a == ["symbolic-ref", "--short", "-q", "HEAD"]:
     if state["branch"] is None:
         sys.exit(1)
     print(state["branch"])
-elif a[:2] == ["ls-remote", "--exit-code"] and a[2] == "--tags":
-    sys.exit(0 if a[-1].rsplit("/", 1)[1] in state["remote_tags"] else 2)
+elif a[:2] == ["ls-remote", "origin"]:
+    if a[2].rsplit("/", 1)[1] in state["remote_tags"]:
+        print("tag0b1ect\t" + a[2])
+elif a in (["remote", "get-url", "origin"], ["remote", "get-url", "--push", "--all", "origin"]):
+    print("https://github.com/RazorII/docpdf.git")
 elif a[0] == "fetch":
     state["fetched"] = True
     save()
 elif a[:2] == ["merge-base", "--is-ancestor"]:
     sys.exit(0 if state["fast_forward"] else 1)
 elif a[0] == "log":
-    fmt = a[1].split("=", 1)[1].split("%n")
+    if state.get("log_fails"):
+        sys.exit("fatal: made up")
+    assert a[1] == "--format=%an <%ae>%n%cn <%ce>", a
     commits = state["commits"] if a[2] == "c0ffee" else [c for c in state["commits"] if not c["pushed"]]
     assert a[2] in ("c0ffee", "FETCH_HEAD..c0ffee"), a
-    print("\n".join(c[FIELDS[f]] for c in commits for f in fmt))
+    print("\n".join(f"{c['an']} <{c['ae']}>\n{c['cn']} <{c['ce']}>" for c in commits))
 elif a == ["config", "user.name"]:
     if state["user"] is None:
         sys.exit(1)
@@ -269,10 +237,8 @@ elif a[:2] == ["cat-file", "-t"]:
 elif a == ["rev-parse", "--verify", "HEAD^{commit}"]:
     print(state["head"])
 elif a[0] == "rev-parse":
-    tag = a[1].split("/")[-1].split("^")[0]
-    if tag not in state["tags"]:
-        sys.exit(128)
-    print(state["tags"][tag]["commit"])
+    assert a[1].rsplit("/", 1)[1] in state["tags"], a
+    print("tag0b1ect")
 elif a[:2] == ["tag", "-a"]:
     tag = a[2]
     assert a[3] == "-m", a
@@ -286,10 +252,8 @@ elif a[:2] == ["tag", "-a"]:
 elif a[0] == "for-each-ref":
     tag = a[-1].rsplit("/", 1)[1]
     t = state["tags"][tag]
-    if t["type"] == "tag":
-        print(f"{t['tagger']}|<{t['tagger_email']}>")
-    else:
-        print("|")
+    print({"--format=%(object)": t["commit"], "--format=%(contents:subject)|%(contents:body)": t.get("message", "docpdf 0.2.0") + "|",
+           "--format=%(taggername) %(taggeremail)": f"{t['tagger']} <{t['tagger_email']}>"}[a[1]])
 elif a[:4] == ["-c", "push.followTags=false", "push", "--atomic"]:
     if not state["push_ok"]:
         print("fake git: push refused", file=sys.stderr)
@@ -358,6 +322,8 @@ if a[0] == "api":
             for asset in shown["assets"]:
                 asset["digest"] = None
         print(json.dumps(shown))
+    elif path == f"{slug}/actions/workflows/test.yml/runs?head_sha=c0ffee&per_page=100":
+        print(json.dumps({"workflow_runs": [{"head_sha": "c0ffee", "status": s} for s in state["runs"]]}))
     elif path == f"{slug}/commits/c0ffee/check-runs?per_page=100":
         if state["check_runs"] == "network":
             print("error connecting to api.github.com", file=sys.stderr)
@@ -395,7 +361,7 @@ elif a[:2] == ["release", "upload"]:
     rel["assets"].append({"name": name, "digest": digest, "state": "uploaded"})
     save()
 elif a[:2] == ["release", "edit"]:
-    assert a[3:] == ["--repo", "RazorII/docpdf", "--draft=false"], a
+    assert a[3:] == ["--repo", "RazorII/docpdf", "--title", "docpdf 0.2.0", "--prerelease=false", "--draft=false"], a
     rel = by_tag(a[2])
     rel["draft"] = False
     rel["immutable"] = state["publish_immutable"]
@@ -495,7 +461,7 @@ OTHER = "0" * 64
 
 def _check_run(number: int, name: str, conclusion: str | None = "success", app: str = "github-actions") -> dict[str, Any]:
     return {"id": number, "name": name, "status": "completed" if conclusion else "in_progress",
-            "conclusion": conclusion, "app": {"slug": app}}
+            "conclusion": conclusion, "app": {"slug": app}, "head_sha": "c0ffee"}
 
 
 def _built(commit: str = "c0ffee", sha: str = SHA, name: str = WHEEL) -> dict[str, Any]:
@@ -519,7 +485,12 @@ class FakeRelease:
             (self.root / d).mkdir(parents=True)
         (self.root / "src/docpdf/__init__.py").write_text(
             f'"""docpdf."""\n\n__version__ = "{self.VERSION}"\n', encoding="utf-8")
-        shutil.copy(SCRIPTS / "release.sh", self.root / "scripts/release.sh")
+        for script in ("release.sh", "release_plugin.sh"):
+            shutil.copy(SCRIPTS / script, self.root / "scripts" / script)
+        # A Python with this checkout installed: release.sh lets no PYTHONPATH of the caller's through.
+        self.python = self.bin / "python3"
+        self.python.write_text(f'#!/bin/sh\nPYTHONPATH="{self.root}/src" exec "{sys.executable}" "$@"\n', encoding="utf-8")
+        self.python.chmod(0o755)
         for name in SUITE:
             (self.root / "tests" / f"{name}.py").write_text(STUB_TEST.replace("{name}", name), encoding="utf-8")
         (self.root / "tools/build_wheel.py").write_text(STUB_BUILD, encoding="utf-8")
@@ -538,7 +509,7 @@ class FakeRelease:
             "tags": {}, "head": "c0ffee", "remote_tags": [], "push_ok": True, "push_lands": True,
             "immutable": True, "releases": [], "publish_immutable": True,
             "check_runs": [_check_run(5, "test (ubuntu-latest)"), _check_run(6, "wheel"), _check_run(7, "ci-ok")],
-            "annotations": {"7": [_built()]},
+            "annotations": {"7": [_built()]}, "runs": ["completed"],
         }
 
     def run(self, version: str | None = None, **env: str | None) -> subprocess.CompletedProcess[str]:
@@ -551,7 +522,7 @@ class FakeRelease:
         if scan is not None:
             e["RELEASE_SCAN"] = scan
         e.update(PATH=f"{self.bin}{os.pathsep}{e['PATH']}", FAKE_STATE=str(self.state_path), FAKE_LOG=str(self.log),
-                 PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE="1", **env)
+                 PYTHON=str(self.python), PYTHONDONTWRITEBYTECODE="1", **env)
         proc = subprocess.run([_bash(), str(self.root / "scripts/release.sh"), version or self.VERSION],
                               cwd=self.tmp, env=e, capture_output=True, text=True, timeout=300)
         self.state = json.loads(self.state_path.read_text(encoding="utf-8"))
@@ -592,6 +563,7 @@ def rel(tmp_path: Path) -> FakeRelease:
 
 LISTING = "gh api repos/RazorII/docpdf/releases?per_page=100"
 BY_ID = "gh api repos/RazorII/docpdf/releases/41"
+RUNS = "gh api repos/RazorII/docpdf/actions/workflows/test.yml/runs?head_sha=c0ffee&per_page=100"
 CHECKS = "gh api repos/RazorII/docpdf/commits/c0ffee/check-runs?per_page=100"
 PUSH = "git -c push.followTags=false push --atomic origin c0ffee:refs/heads/main refs/tags/v0.2.0"
 CI_OK = "gh api repos/RazorII/docpdf/check-runs/7/annotations?per_page=100"
@@ -609,17 +581,17 @@ def test_release_happy_path(rel: FakeRelease):
     assert proc.returncode == 0, proc.stderr
     assert f"v0.2.0 is published as an immutable release, with {WHEEL} at sha256:{SHA}" in proc.stdout
     order = [rel.index_of(p) for p in (PRECHECK, "git status --porcelain", "git symbolic-ref --short -q HEAD",
-                                       "git log --format=%an%n%cn FETCH_HEAD..c0ffee",
+                                       "git log --format=%an <%ae>%n%cn <%ce> FETCH_HEAD..c0ffee",
                                        *BENCH_CHECKS,
                                        "pytest test_cli " + SUITE_RUN,
                                        "gh api repos/RazorII/docpdf/immutable-releases",
-                                       CHECKS, "build_wheel --commit c0ffee --out ", CI_OK, "scan --strict ",
+                                       RUNS, CHECKS, "build_wheel --commit c0ffee --out ", CI_OK, "scan --strict ",
                                        "git tag -a v0.2.0 -m docpdf 0.2.0 c0ffee", "git for-each-ref",
                                        PUSH,
-                                       "git ls-remote --exit-code --tags origin refs/tags/v0.2.0",
+                                       "git ls-remote origin refs/tags/v0.2.0",
                                        LISTING, "gh release create v0.2.0 --repo RazorII/docpdf --verify-tag --draft",
                                        "gh release upload v0.2.0 ", BY_ID,
-                                       "gh release edit v0.2.0 --repo RazorII/docpdf --draft=false")]
+                                       "gh release edit v0.2.0 --repo RazorII/docpdf --title docpdf 0.2.0 --prerelease=false --draft=false")]
     assert order == sorted(order), rel.calls()
     assert rel.calls()[-1] == BY_ID, "the published release is checked last"
     published = rel.release()
@@ -628,7 +600,8 @@ def test_release_happy_path(rel: FakeRelease):
     assert rel.state["tags"]["v0.2.0"]["tagger_email"] == NOREPLY
     # The upload is the wheel build_wheel.py built, under its wheel name, in the folder it was told to keep it in,
     # and the release scan saw that very file.
-    (build,) = [c for c in rel.calls() if c.startswith("build_wheel ")]
+    build, again = [c for c in rel.calls() if c.startswith("build_wheel ")]
+    assert build != again
     (upload,) = [c for c in rel.calls() if c.startswith("gh release upload ")]
     (scan,) = [c for c in rel.calls() if c.startswith("scan ")]
     wheel = upload.split()[4]
@@ -715,8 +688,8 @@ def test_benchmark_pages_that_are_not_up_to_date_stop_the_release(rel: FakeRelea
 @pytest.mark.parametrize("who, says", [
     ({"an": "Someone Else"}, "must be by RazorII"),
     ({"cn": "Someone Else"}, "must be by RazorII"),
-    ({"ae": "someone@example.com"}, f"must carry {NOREPLY}"),
-    ({"ce": "someone@example.com"}, f"must carry {NOREPLY}"),
+    ({"ae": "someone@example.com"}, f"must be by RazorII <{NOREPLY}>"),
+    ({"ce": "someone@example.com"}, f"must be by RazorII <{NOREPLY}>"),
 ])
 def test_an_unpushed_commit_by_anyone_else_stops_the_release(rel: FakeRelease, who: dict[str, str], says: str):
     rel.state["commits"].append(_commit(**who))
@@ -727,7 +700,7 @@ def test_an_unpushed_commit_by_anyone_else_stops_the_release(rel: FakeRelease, w
 
 @posix
 @pytest.mark.parametrize("key, value, says", [("user", "Someone Else", "must be by RazorII"),
-                                              ("email", "someone@example.com", f"must carry {NOREPLY}")])
+                                              ("email", "someone@example.com", f"must be by RazorII <{NOREPLY}>")])
 def test_the_identity_the_tag_would_carry_is_checked_first(rel: FakeRelease, key: str, value: str, says: str):
     rel.state[key] = value
     proc = rel.run()
@@ -749,7 +722,7 @@ def test_without_a_main_on_github_every_commit_is_checked(rel: FakeRelease):
     rel.state["commits"].insert(0, _commit("Contributor", "contributor@example.com", pushed=True))
     proc = rel.run()
     assert proc.returncode != 0 and "must be by RazorII" in proc.stderr
-    assert "git log --format=%an%n%cn c0ffee" in rel.calls()
+    assert "git log --format=%an <%ae>%n%cn <%ce> c0ffee" in rel.calls()
     assert not any(c.startswith("git fetch") for c in rel.calls())
 
 
@@ -783,6 +756,21 @@ def test_a_release_is_cut_from_main_only(rel: FakeRelease, branch: str | None, s
 
 
 @posix
+def test_a_git_log_that_fails_stops_the_release(rel: FakeRelease):
+    rel.state["log_fails"] = True
+    proc = rel.run()
+    assert proc.returncode != 0 and "git log failed" in proc.stderr and not rel.tagged()
+
+
+@posix
+def test_a_test_run_still_going_on_github_stops_the_release(rel: FakeRelease):
+    """Its jobs may not have a check run yet, so the list of those can look green."""
+    rel.state["runs"] = ["completed", "queued"]
+    proc = rel.run()
+    assert proc.returncode != 0 and "still running on c0ffee" in proc.stderr and not rel.ran("build_wheel")
+
+
+@posix
 def test_a_main_this_checkout_lacks_stops_the_release(rel: FakeRelease):
     rel.state["fast_forward"] = False
     proc = rel.run()
@@ -795,14 +783,14 @@ def test_a_main_this_checkout_lacks_stops_the_release(rel: FakeRelease):
 @pytest.mark.parametrize("test", ["test_checks", "test_cli", "test_content"])
 def test_gate_1_refuses_a_skipped_or_failed_test(rel: FakeRelease, plant: str, test: str):
     proc = rel.run(**{plant: test})
-    assert proc.returncode != 0 and "the suite must all run and pass" in proc.stderr, proc.stderr
+    assert proc.returncode != 0 and "must all run and pass" in proc.stderr, proc.stderr
     assert rel.ran(f"pytest {test} ") and not rel.tagged() and not rel.ran("gh ") and not rel.ran("build_wheel")
 
 
 @posix
 def test_gate_1_refuses_a_skip_in_the_release_tests_their_own_run_lets_through(rel: FakeRelease):
     proc = rel.run(FAKE_SKIP="test_release")
-    assert proc.returncode != 0 and "1 skipped" in proc.stderr and "the suite must all run and pass" in proc.stderr
+    assert proc.returncode != 0 and "1 skipped" in proc.stderr and "must all run and pass" in proc.stderr
     assert rel.ran("pytest test_cli ") and not rel.tagged() and not rel.ran("gh ")
 
 
@@ -819,7 +807,7 @@ def test_gate_1_refuses_a_suite_that_could_not_collect_a_file(rel: FakeRelease):
     # A file that can't even be imported is an error in the report, never a pass.
     (rel.root / "tests" / "test_checks.py").write_text("import no_such_module_for_docpdf\n", encoding="utf-8")
     proc = rel.run()
-    assert proc.returncode != 0 and "the suite must all run and pass" in proc.stderr, proc.stderr
+    assert proc.returncode != 0 and "must all run and pass" in proc.stderr, proc.stderr
     assert not rel.tagged() and not rel.ran("gh ")
 
 
@@ -845,22 +833,22 @@ def test_a_failed_settings_read_says_so_instead_of_calling_it_off(rel: FakeRelea
 
 @posix
 @pytest.mark.parametrize("runs, says", [
-    (None, "couldn't read the check runs of HEAD for RazorII/docpdf: gh: No commit found for SHA: c0ffee"),
-    ("network", "couldn't read the check runs of HEAD for RazorII/docpdf: error connecting"),
-    ([], "GitHub has no ci-ok check for HEAD (c0ffee)"),
-    ([_check_run(6, "wheel")], "GitHub has no ci-ok check for HEAD"),
-    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", app="another-app")], "GitHub has no ci-ok check for HEAD"),
-    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", "failure")], "ci-ok on GitHub isn't green for HEAD (c0ffee): failure"),
-    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", None)], "ci-ok on GitHub isn't green for HEAD (c0ffee): in_progress"),
-    ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "ci-ok", "failure")], "isn't green for HEAD"),
-    ([_check_run(7, "ci-ok")], "GitHub has no wheel check for HEAD"),
+    (None, "couldn't read the check runs of c0ffee for RazorII/docpdf: gh: No commit found for SHA: c0ffee"),
+    ("network", "couldn't read the check runs of c0ffee for RazorII/docpdf: error connecting"),
+    ([], "no ci-ok check run by GitHub Actions on c0ffee"),
+    ([_check_run(6, "wheel")], "no ci-ok check run"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", app="another-app")], "no ci-ok check run"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", "failure")], "ci-ok on c0ffee concluded failure"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok", None)], "ci-ok on c0ffee hasn't finished (in_progress)"),
+    ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "ci-ok", "failure")], "ci-ok on c0ffee concluded failure"),
+    ([_check_run(7, "ci-ok")], "no wheel check run"),
     # A second run of the tests that is still going, or went wrong, before its own ci-ok is there
     ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "wheel", None)],
-     "wheel on GitHub isn't green for HEAD (c0ffee): in_progress"),
+     "wheel on c0ffee hasn't finished (in_progress)"),
     ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "test (macos-latest, 3.12, pypdf)", "failure")],
-     "test (macos-latest, 3.12, pypdf) on GitHub isn't green for HEAD (c0ffee): failure"),
+     "test (macos-latest, 3.12, pypdf) on c0ffee concluded failure"),
     ([_check_run(6, "wheel"), _check_run(7, "ci-ok"), _check_run(8, "test (windows-latest, 3.12, pypdf)", None)],
-     "isn't green for HEAD (c0ffee): in_progress"),
+     "hasn't finished (in_progress)"),
 ], ids=["not-pushed", "network", "no-checks", "missing", "another-app", "red", "running", "one-of-two-red", "no-wheel",
         "second-wheel-running", "second-test-red", "second-test-running"])
 def test_a_commit_without_a_green_ci_on_github_tags_nothing(rel: FakeRelease, runs: Any, says: str):
@@ -875,7 +863,7 @@ def test_a_cut_off_list_of_checks_tags_nothing(rel: FakeRelease):
     """GitHub lists at most 100 runs at a time. A red one could be among the others."""
     rel.state["total_count"] = 101
     proc = rel.run()
-    assert proc.returncode != 0 and "GitHub has 101 check runs for HEAD (c0ffee) and listed only 3" in proc.stderr
+    assert proc.returncode != 0 and "GitHub has 101 check runs on c0ffee and listed only 3" in proc.stderr
     assert not rel.tagged() and not rel.released() and not rel.ran("build_wheel")
 
 
@@ -890,11 +878,11 @@ def test_other_runs_of_the_commit_do_not_count(rel: FakeRelease):
 
 @posix
 @pytest.mark.parametrize("notes, says", [
-    ([_built(sha=OTHER)], f"GitHub's Mac builds another wheel from HEAD (c0ffee): {WHEEL} sha256:{OTHER}"),
-    ([_built(name="docpdf-0.1.9-py3-none-any.whl")], "GitHub's Mac builds another wheel from HEAD"),
-    ([_built(), _built(sha=OTHER)], "GitHub's Mac builds another wheel from HEAD"),
-    ([], "GitHub's ci-ok says no SHA-256 for HEAD"),
-    ([_built("0ther")], "GitHub's ci-ok says no SHA-256 for HEAD"),
+    ([_built(sha=OTHER)], f"GitHub's Mac built another wheel from c0ffee: {OTHER} {WHEEL}"),
+    ([_built(name="docpdf-0.1.9-py3-none-any.whl")], "GitHub's Mac built another wheel from c0ffee"),
+    ([_built(), _built(sha=OTHER)], "has 2 annotations titled wheel"),
+    ([], "ci-ok on c0ffee has 0 annotations titled wheel"),
+    ([_built("0ther")], "GitHub's ci-ok names no wheel built from c0ffee"),
 ], ids=["wrong-hash", "wrong-name", "two-hashes", "missing", "another-commit"])
 def test_a_wheel_githubs_mac_does_not_build_too_tags_nothing(rel: FakeRelease, notes: list[dict[str, Any]], says: str):
     rel.state["annotations"] = {"7": notes}
@@ -935,10 +923,10 @@ def test_a_rerun_accepts_its_own_annotated_tag_at_head(rel: FakeRelease):
 
 @posix
 @pytest.mark.parametrize("change, says", [
-    ({"head": "0ther"}, "now it's main at 0ther."),
-    ({"branch": "side"}, "now it's side at c0ffee."),
-    ({"branch": None}, "now it's a detached HEAD at c0ffee."),
-    ({"porcelain": " M README.md\n"}, "now it's main at c0ffee with uncommitted changes."),
+    ({"head": "0ther"}, "now it's main at 0ther. Nothing is tagged"),
+    ({"branch": "side"}, "now it's side at c0ffee. Nothing is tagged"),
+    ({"branch": None}, "now it's a detached HEAD at c0ffee. Nothing is tagged"),
+    ({"porcelain": " M README.md\n"}, "now it's main at c0ffee with uncommitted changes. Nothing is tagged"),
 ], ids=["commit", "branch", "detached", "edit"])
 @pytest.mark.parametrize("when", ["by the time the wheel was built", "right before the tag"])
 def test_a_checkout_that_changes_while_the_gates_run_tags_nothing(rel: FakeRelease, when: str, change: dict, says: str):
