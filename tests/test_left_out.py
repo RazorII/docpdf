@@ -278,8 +278,33 @@ def test_templates_and_macro_files_get_the_checks_of_their_kind(tmp_path, capsys
     assert cli.main(["--json", "-o", str(tmp_path / "out"), *map(str, made)]) == cli.EXIT_OK
     for r in json.loads(capsys.readouterr().out)["results"]:
         assert r["pages"] == 2 and r["missing_text"] == [], r
-        # LibreOffice leaves the font's name out when it saves this document in its own format, so docpdf misses it.
-        assert r["problems"] == (["fonts were swapped"] if r["source"].endswith(".ott") else []), r
+        assert r["problems"] == [], r
         old = r["source"].endswith(".dot")
         assert r["text_checked"] is not old and r["fonts_checked"] is not old, r
         assert not old or any("a binary .dot asks for" in note for note in r["notes"])
+
+
+@pytest.mark.parametrize("font", ["Liberation Serif", "No Such Font"])
+def test_a_font_named_only_on_the_text_of_an_odt(font, tmp_path, capsys, libreoffice):
+    """As LibreOffice 26 saves it: on the text's own style, not in the document's list of fonts."""
+    with zipfile.ZipFile(tmp_path / "a.odt", "w") as z:
+        z.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        z.writestr("META-INF/manifest.xml", '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
+                   '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+                   '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>')
+        z.writestr("content.xml", '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"'
+                   ' xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"'
+                   ' xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"'
+                   ' xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3">'
+                   '<office:font-face-decls><style:font-face style:name="Liberation Sans" svg:font-family="&apos;Liberation Sans&apos;"/>'
+                   '</office:font-face-decls><office:automatic-styles><style:style style:name="T1" style:family="text">'
+                   f'<style:text-properties fo:font-family="&apos;{font}&apos;"/></style:style></office:automatic-styles>'
+                   '<office:body><office:text><text:p><text:span text:style-name="T1">Some words in that font.</text:span></text:p>'
+                   '</office:text></office:body></office:document-content>')
+    cli.main(["--json", str(tmp_path / "a.odt")])
+    r = json.loads(capsys.readouterr().out)["results"][0]
+    assert r["fonts_checked"]
+    if font == "Liberation Serif":
+        assert r["problems"] == [], r
+    else:
+        assert r["problems"] == ["fonts were swapped"] and "No Such Font" in r["warnings"][0], r

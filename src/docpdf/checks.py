@@ -33,6 +33,7 @@ CP = "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 STYLE = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
 SVG = "{urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0}"
+FO = "{urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0}"
 
 OOXML_SUFFIXES = {".docx", ".docm", ".dotx", ".dotm"}
 
@@ -247,6 +248,10 @@ def _read_odt(path: Path) -> SourceInfo:
             for face in root.iter(f"{STYLE}font-face"):
                 _add(info, (face.get(f"{SVG}font-family") or "").strip("'\""))
                 _add(info, face.get(f"{STYLE}name"))
+            # Newer LibreOffice versions name a font set on the text itself only here, not in the list above.
+            for text in root.iter(f"{STYLE}text-properties"):
+                for name in (f"{FO}font-family", f"{STYLE}font-family-asian", f"{STYLE}font-family-complex"):
+                    _add(info, (text.get(name) or "").strip("'\""))
     info.fonts_checked = bool(info.fonts)
     return info
 
