@@ -1,6 +1,6 @@
 # docpdf plugin for Claude
 
-Turns Word documents (.docx, .doc, .rtf, .odt) into PDFs and checks that each PDF actually matches its document: the page count, the fonts, the text and the pictures. It also warns when the PDF shows the document's tracked changes. When a check fails, Claude tells you what went wrong. Claude also tells you whether it looked at the pages itself, and offers to when it didn't.
+Turns Word documents (.docx, .doc, .rtf, .odt, .docm and templates), or whole folders of them, into PDFs and checks that each PDF actually matches its document: the page count, the fonts, the text and the pictures. It also warns when the PDF shows the document's tracked changes. When a check fails, Claude tells you what went wrong. Claude also tells you whether it looked at the pages itself, and offers to when it didn't.
 
 ## Requirements
 

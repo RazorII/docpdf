@@ -50,16 +50,22 @@ The cause is a macOS trap. With `--headless`, LibreOffice switches to a renderer
 You need Python 3.10 or newer and **LibreOffice, which is required**: docpdf converts with it and can't convert anything without it.
 
 ```
-uv tool install https://github.com/RazorII/docpdf/releases/download/v0.2.0/docpdf-0.2.0-py3-none-any.whl
+uv tool install docpdf
 ```
 
 or with pipx:
 
 ```
-pipx install https://github.com/RazorII/docpdf/releases/download/v0.2.0/docpdf-0.2.0-py3-none-any.whl
+pipx install docpdf
 ```
 
-The wheel is attached to the [v0.2.0 release](https://github.com/RazorII/docpdf/releases/tag/v0.2.0), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.2.0-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
+That takes docpdf from [PyPI](https://pypi.org/project/docpdf/). The same file is on GitHub, if you'd rather install this exact release from there:
+
+```
+uv tool install https://github.com/RazorII/docpdf/releases/download/v0.3.0/docpdf-0.3.0-py3-none-any.whl
+```
+
+The wheel is attached to the [v0.3.0 release](https://github.com/RazorII/docpdf/releases/tag/v0.3.0), which can't be changed once it's published, and the release page lists the wheel's SHA-256 if you want to check your download. To check that a downloaded wheel was rebuilt from the release's tag in this repository's GitHub Actions, run `gh attestation verify docpdf-0.3.0-py3-none-any.whl --repo RazorII/docpdf`. Installing the wheel needs no git.
 
 LibreOffice:
 
@@ -69,13 +75,14 @@ LibreOffice:
 
 Run `docpdf --engines` to see what it found. If the shell says `docpdf` isn't found, uv put it in `~/.local/bin`, which isn't on your PATH yet: `uv tool update-shell` fixes that. If LibreOffice lives somewhere unusual, point `DOCPDF_SOFFICE` at its `soffice` binary.
 
-To update later, install the new release's wheel the same way, with `--force` added after `install`.
+To update later, run `uv tool upgrade docpdf` or `pipx upgrade docpdf`. If you installed a wheel by its address, install once more with `uv tool install --force docpdf` first.
 
 ## Use
 
 ```
 docpdf report.docx                 # writes report.pdf next to it
 docpdf *.docx -o pdfs/             # several at once, into another folder
+docpdf contracts/ -o pdfs/         # a whole folder, subfolders kept
 docpdf letter.doc --strict         # exit 4 if there's a warning
 docpdf contract.docx --json        # machine-readable results
 docpdf --engines                   # list the converters installed
@@ -86,7 +93,11 @@ An existing PDF is never replaced unless you pass `--overwrite`. The original do
 
 If two documents in one run would become the same PDF, such as `a/report.docx` and `b/report.docx` with `-o pdfs/`, docpdf converts the first and refuses the second, with or without `--overwrite`.
 
-Formats: `.docx`, `.doc`, `.rtf` and `.odt`. The font check covers `.docx`, `.rtf` and `.odt`, and a `.doc` gets a note saying its fonts weren't checked; the text, picture, layout and tracked-changes checks cover `.docx` and `.odt`. The page-count check needs a `.docx` whose saving app recorded a page count, which Word always does.
+Give docpdf a folder and it converts every document in it and in its subfolders. With `-o`, the PDFs go into the same subfolders there; without it, each PDF stands next to its document. docpdf says how many other files it left alone. It passes over hidden files, the `~$` files Word keeps beside an open document, and links to other folders.
+
+Formats: `.docx`, `.doc`, `.rtf` and `.odt`, documents with macros (`.docm`) and templates (`.dotx`, `.dotm`, `.dot`, `.ott`). Macros don't run: LibreOffice converts without starting them. The font check covers all of these but `.doc` and `.dot`, which get a note saying so; the text, picture, layout and tracked-changes checks cover all but `.doc`, `.dot` and `.rtf`. The page-count check needs a Word file, `.docx` or its macro and template kinds, whose saving app recorded a page count, which Word always does.
+
+A document locked with a password can't be converted. docpdf says so, and what to do: save a copy without the password, and convert that.
 
 | Exit code | Meaning |
 |---|---|
@@ -95,6 +106,10 @@ Formats: `.docx`, `.doc`, `.rtf` and `.odt`. The font check covers `.docx`, `.rt
 | 2 | Bad command-line arguments |
 | 3 | No converter installed |
 | 4 | `--strict` and at least one document got a warning |
+
+### Comments
+
+A PDF from docpdf never has the document's comments, whichever converter made it. When a document has any, docpdf prints a note with their number (`comments` in `--json`), so nobody takes the PDF for everything the file holds. It's a note rather than a warning, so `--strict` still passes.
 
 ### Tracked changes
 

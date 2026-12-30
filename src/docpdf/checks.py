@@ -75,7 +75,7 @@ def read_source(path: Path) -> SourceInfo:
     try:
         if suffix in OOXML_SUFFIXES:
             return _read_ooxml(path)
-        if suffix == ".odt":
+        if suffix in (".odt", ".ott"):
             return _read_odt(path)
         if suffix == ".rtf":
             return _read_rtf(path)
@@ -462,10 +462,10 @@ _SAME_WIDTHS = {
 
 def fonts_unchecked_note(suffix: str) -> str:
     """Why the font check couldn't run on this file, for a file whose fonts docpdf couldn't read."""
-    if suffix.lower() == ".doc":
+    if suffix.lower() in (".doc", ".dot"):
         return (
-            "The fonts weren't checked: docpdf can't read which fonts a binary .doc asks for, so a swapped font "
-            "wouldn't show up here. Saved as .docx, the same document gets the font check."
+            f"The fonts weren't checked: docpdf can't read which fonts a binary {suffix.lower()} asks for, so a swapped "
+            "font wouldn't show up here. Saved as .docx, the same document gets the font check."
         )
     return "The fonts weren't checked: docpdf found no font names in this file."
 

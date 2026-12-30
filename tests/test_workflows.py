@@ -14,14 +14,17 @@ suite on every system; provenance.yml rebuilds a published release's wheel and a
   3.12, logs that Python and its zlib, and fails unless it is the released wheel byte for byte; only then does the
   attest job, the one job that may sign (id-token) and store an attestation, run GitHub's attest action and
   nothing else.
+* pypi-publish uploads a published release's own wheel to PyPI, checked before and after, without a stored token.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -31,6 +34,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 SMOKE = WORKFLOWS / "install-smoke.yml"
 TEST = WORKFLOWS / "test.yml"
 PROVENANCE = WORKFLOWS / "provenance.yml"
+PYPI = WORKFLOWS / "pypi-publish.yml"
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)(.*)$", re.M)
 
 
@@ -62,7 +66,7 @@ def test_started_by_hand_read_only_and_no_secrets():
     assert "actions/checkout" not in text, "it installs what the release ships, nothing from the repository"
 
 
-@pytest.mark.parametrize("workflow", [SMOKE, TEST, PROVENANCE], ids=["install-smoke", "test", "provenance"])
+@pytest.mark.parametrize("workflow", [SMOKE, TEST, PROVENANCE, PYPI], ids=["install-smoke", "test", "provenance", "pypi"])
 def test_every_action_is_pinned_to_a_commit_with_its_tag(workflow: Path):
     uses = USES.findall(workflow.read_text(encoding="utf-8"))
     assert uses
@@ -71,7 +75,7 @@ def test_every_action_is_pinned_to_a_commit_with_its_tag(workflow: Path):
         assert re.fullmatch(r"\s+#\s*v\d+(\.\d+){0,2}\s*", rest), (ref, rest)
 
 
-@pytest.mark.parametrize("workflow", [SMOKE, PROVENANCE], ids=["install-smoke", "provenance"])
+@pytest.mark.parametrize("workflow", [SMOKE, PROVENANCE, PYPI], ids=["install-smoke", "provenance", "pypi"])
 def test_no_run_script_holds_an_expression(workflow: Path):
     scripts = run_scripts(workflow.read_text(encoding="utf-8"))
     assert len(scripts) >= 2
@@ -137,8 +141,8 @@ def _run_step(tmp_path: Path, script: str, env_: dict[str, str] | None = None,
         (stand_ins / name).chmod(0o755)
     env = dict(os.environ, PATH=f"{stand_ins}{os.pathsep}{os.environ['PATH']}", RUNNER_TEMP=str(tmp_path),
                GITHUB_ENV=str(tmp_path / "env"), GITHUB_OUTPUT=str(tmp_path / "output"), GITHUB_REPOSITORY="RazorII/docpdf", GITHUB_WORKSPACE=str(tmp_path),
-               TAG="v0.2.0", WHEEL_URL="https://example.com/a.whl", **(env_ or {}))
-    return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], cwd=tmp_path, env=env,
+               **{"TAG": "v0.2.0", "WHEEL_URL": "https://example.com/a.whl", **(env_ or {})})
+    return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", textwrap.dedent(script)], cwd=tmp_path, env=env,
                           capture_output=True, text=True, timeout=60)
 
 
@@ -227,6 +231,80 @@ def test_provenance_attests_only_the_wheel_release_sh_builds():
     assert "needs: rebuild" in attest and "run:" not in attest, "the attest job only attests"
     assert [ref.split("@")[0] for ref, _ in USES.findall(attest)] == ["actions/attest-build-provenance"]
     assert "subject-digest: sha256:${{ needs.rebuild.outputs.sha256 }}" in attest
+
+
+def test_the_pypi_upload_has_least_privilege_and_no_token():
+    text = PYPI.read_text(encoding="utf-8")
+    assert re.search(r"^on:\n  release:\n    types: \[published\]\n  workflow_dispatch:\n    inputs:\n      tag:\n", text, re.M)
+    assert "pull_request_target" not in text and "secrets." not in text and "actions/checkout" not in text
+    assert re.search(r"^permissions:\n  contents: read\n\n", text, re.M)
+    assert re.findall(r"^  (\w[\w-]*):\n", text.split("\njobs:\n", 1)[1], re.M) == ["publish"]
+    job = _job(text, "publish")
+    assert "    runs-on: ubuntu-24.04\n" in job and "    environment: pypi\n" in job
+    assert re.search(r"^    permissions:\n      contents: read\n      id-token: write\n    \S", job, re.M)
+    assert [ref.split("@")[0] for ref, _ in USES.findall(job)] == ["pypa/gh-action-pypi-publish"]
+    assert not re.search(r"^\s+(repository-url|user|password):", job, re.M), "PyPI itself, by trusted publishing"
+    order = [job.index(s) for s in ("- name: The tag", "- name: The release's wheel", "- uses: pypa/", "- name: PyPI's copy")]
+    assert order == sorted(order)
+
+
+def _release(**changes) -> str:
+    sha = hashlib.sha256(b"the wheel").hexdigest()
+    asset = {"name": "docpdf-0.3.0-py3-none-any.whl", "state": "uploaded", "digest": f"sha256:{sha}"}
+    asset.update(changes.pop("asset", {}))
+    release = {"tag_name": "v0.3.0", "draft": False, "prerelease": False, "immutable": True, "assets": [asset]}
+    release.update(changes)
+    return json.dumps(release)
+
+
+GIVE = 'while [ "$1" != -o ]; do shift; done; '
+
+
+@posix
+@pytest.mark.parametrize("tag, passes", [("v0.3.0", True), ("0.3.0", False), ("v0.3.0; ls", False), ("v0.3.0rc1", False)])
+def test_the_pypi_upload_takes_a_release_tag_only(tmp_path: Path, tag: str, passes: bool):
+    done = _run_step(tmp_path, _step(PYPI, "the release's tag isn't vX.Y.Z"), {"TAG": tag})
+    assert (done.returncode == 0) is passes
+
+
+@posix
+@pytest.mark.parametrize("release, shipped, passes", [
+    (_release(), "the wheel", True),
+    (_release(), "another file", False),
+    (_release(tag_name="v0.2.0"), "the wheel", False),
+    (_release(draft=True), "the wheel", False),
+    (_release(prerelease=True), "the wheel", False),
+    (_release(immutable=False), "the wheel", False),
+    (_release(assets=[]), "the wheel", False),
+    (_release(asset={"name": "other-0.3.0-py3-none-any.whl"}), "the wheel", False),
+    (_release(asset={"digest": None}), "the wheel", False),
+])
+def test_only_the_releases_own_wheel_goes_to_pypi(tmp_path: Path, release: str, shipped: str, passes: bool):
+    (tmp_path / "answer.json").write_text(release, encoding="utf-8")
+    done = _run_step(tmp_path, _step(PYPI, "mkdir dist"), {"TAG": "v0.3.0"}, gh=f'cat "{tmp_path}/answer.json"',
+                     curl=f'{GIVE}printf %s "{shipped}" > "$2"')
+    assert (done.returncode == 0) is passes, done.stderr
+
+
+@posix
+@pytest.mark.parametrize("change, copy, passes", [
+    ({}, "the wheel", True),
+    ({}, "another file", False),
+    ({"digests": {"sha256": "0" * 64}}, "the wheel", False),
+    ({"filename": "docpdf-0.3.0.tar.gz"}, "the wheel", False),
+    ({"yanked": True}, "the wheel", False),
+    ({"url": "https://example.com/docpdf-0.3.0-py3-none-any.whl"}, "the wheel", False),
+])
+def test_pypis_copy_has_to_be_the_releases_wheel(tmp_path: Path, change: dict, copy: str, passes: bool):
+    name = "docpdf-0.3.0-py3-none-any.whl"
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist" / name).write_bytes(b"the wheel")
+    listed = {"filename": name, "digests": {"sha256": hashlib.sha256(b"the wheel").hexdigest()}, "yanked": False,
+              "url": f"https://files.pythonhosted.org/packages/ab/{name}", **change}
+    (tmp_path / "answer.json").write_text(json.dumps({"urls": [listed]}), encoding="utf-8")
+    done = _run_step(tmp_path, _step(PYPI, 'mkdir "$RUNNER_TEMP/pypi"'), {"TAG": "v0.3.0"},
+                     curl=f'{GIVE}case "$2" in *.json) cat "{tmp_path}/answer.json" > "$2";; *) printf %s "{copy}" > "$2";; esac')
+    assert (done.returncode == 0) is passes, done.stderr
 
 
 def test_the_suite_also_runs_on_the_oldest_python_and_pypdf_allowed():

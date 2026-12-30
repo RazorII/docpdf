@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from . import __version__, addon, foffice, second
+from . import __version__, addon, foffice, folders, left_out, second
 from .checks import (
     SourceInfo,
     fonts_not_in_pdf,
@@ -37,8 +37,8 @@ from .reread import reread
 from .tracked import Changes
 from .visible import hidden_paragraphs
 
-SUPPORTED = (".docx", ".doc", ".rtf", ".odt")
-READABLE = (".docx", ".odt")  # the ones whose text docpdf can compare with the PDF
+SUPPORTED = (".docx", ".doc", ".rtf", ".odt", ".docm", ".dotx", ".dotm", ".dot", ".ott")
+READABLE = (".docx", ".docm", ".dotx", ".dotm", ".odt", ".ott")  # the ones whose text docpdf can compare with the PDF
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -73,6 +73,7 @@ class Result:
     image_pages: List[int] = field(default_factory=list)
     layout: List[str] = field(default_factory=list)
     tracked_changes: Optional[dict] = None  # counts, and whether the PDF shows them; None when docpdf can't look
+    comments: Optional[int] = None  # how many the document has. The PDF never shows them. None when docpdf can't look
     visual_check: dict = field(default_factory=lambda: {"suggested": False, "reasons": []})
     problems: List[str] = field(default_factory=list)  # one short name per warning, e.g. "fonts were swapped"
     warnings: List[str] = field(default_factory=list)
@@ -104,11 +105,14 @@ def main(argv: Optional[List[str]] = None) -> int:
 def _main(argv: Optional[List[str]]) -> int:
     parser = argparse.ArgumentParser(
         prog="docpdf",
-        description="Convert Word documents (.docx, .doc, .rtf, .odt) to PDF with the most faithful "
-        "converter installed, then check the PDF's page count, fonts, text and pictures against the document.",
+        description="Convert Word documents (.docx, .doc, .rtf, .odt, and Word's macro and template files) to PDF "
+        "with the most faithful converter installed, then check the PDF's page count, fonts, text and pictures against the document.",
     )
-    parser.add_argument("files", nargs="*", type=Path, help="documents to convert")
-    parser.add_argument("-o", "--outdir", type=Path, help="write PDFs here (default: next to each document)")
+    parser.add_argument("files", nargs="*", type=Path, help="documents to convert, or folders with documents in them")
+    parser.add_argument(
+        "-o", "--outdir", type=Path,
+        help="write PDFs here, a folder's subfolders included (default: next to each document)",
+    )
     parser.add_argument(
         "-e", "--engine", default="auto", choices=["auto"] + [e.name for e in all_engines()],
         help="converter to use (default: LibreOffice, and f-office too where LibreOffice gets the page count wrong)",
@@ -161,22 +165,48 @@ def _main(argv: Optional[List[str]]) -> int:
 
     written: Dict[Path, Path] = {}
     other = _Other() if args.engine == "auto" else None
-    results = [
-        convert_one(path, engine, args.outdir, args.overwrite, args.timeout, written, other)
-        for path in _without_repeats(args.files, args.outdir)
-    ]
-
-    if args.json:
-        print(json.dumps({"engine": engine.name, "results": [asdict(r) for r in results]}, indent=2))
-    else:
+    jobs, looked_in, results = _jobs(args.files, args.outdir)
+    if not args.json:
+        for folder in looked_in:
+            print(folders.summary(folder), flush=True)
         for result in results:
             _print_human(result)
+    for path, outdir in jobs:
+        result = convert_one(path, engine, outdir, args.overwrite, args.timeout, written, other)
+        results.append(result)
+        if not args.json:
+            _print_human(result)
+
+    if args.json:
+        found = [{"folder": str(f.path), "documents": len(f.documents), "other_files": f.others} for f in looked_in]
+        print(json.dumps({"engine": engine.name, "folders": found, "results": [asdict(r) for r in results]}, indent=2))
 
     if any(not r.ok for r in results):
         return EXIT_FAILED
     if args.strict and any(r.warnings for r in results):
         return EXIT_CHECK
     return EXIT_OK
+
+
+Job = Tuple[Path, Optional[Path]]  # a document, and the folder its PDF goes into. None: next to the document
+
+
+def _jobs(paths: List[Path], outdir: Optional[Path]) -> Tuple[List[Job], List[folders.Folder], List[Result]]:
+    """What to convert, the folders looked into, and a failed result for each folder that gave nothing."""
+    jobs: List[Job] = []
+    looked_in, failed = [], []
+    for path in paths:
+        if not path.is_dir():
+            jobs.append((path, outdir))
+            continue
+        folder = folders.look_in(path, SUPPORTED)
+        looked_in.append(folder)
+        jobs += [(document, folders.outdir_for(document, path, outdir)) for document in folder.documents]
+        for inside, why in folder.unread:
+            failed.append(Result(source=str(inside), error=f"couldn't open this folder ({why})."))
+        if not folder.documents and not folder.unread:
+            failed.append(Result(source=str(path), error="there's no Word document in this folder."))
+    return _without_repeats(jobs), looked_in, failed
 
 
 def _target(src: Path, outdir: Optional[Path]) -> Path:
@@ -191,13 +221,20 @@ def _same_file(a: Path, b: Path) -> bool:
         return os.path.abspath(a) == os.path.abspath(b)
 
 
-def _without_repeats(files: List[Path], outdir: Optional[Path]) -> List[Path]:
+def _without_repeats(jobs: List[Job]) -> List[Job]:
     """The documents without those given twice. A link to one under another name makes its own PDF, so it stays."""
-    kept: List[Path] = []
-    for path in files:
-        same = [k for k in kept if _same_file(k, path)]
-        if not any(_same_target(k, path, outdir) for k in same):
-            kept.append(path)
+    kept: List[Job] = []
+    by_file: Dict[object, List[Job]] = {}  # so that a folder with thousands of documents takes no time here
+    for job in jobs:
+        try:
+            there = os.stat(job[0])
+            file: object = (there.st_dev, there.st_ino)
+        except OSError:
+            file = os.path.abspath(job[0])
+        same = by_file.setdefault(file, [])
+        if not any(_same_target(other, job) for other in same):
+            same.append(job)
+            kept.append(job)
     return kept
 
 
@@ -213,8 +250,9 @@ def _same_entry(a: Path, b: Path) -> bool:
         return False
 
 
-def _same_target(a: Path, b: Path, outdir: Optional[Path]) -> bool:
-    one, other = _target(a, outdir), _target(b, outdir)
+def _same_target(first: Job, second: Job) -> bool:
+    (a, _), (b, _) = first, second
+    one, other = _target(*first), _target(*second)
     # Where the disk ignores upper and lower case, Report.docx and report.docx are one document.
     spelled_alike = _spelling(one.name) == _spelling(other.name) and _same_entry(a, b)
     return (one.name == other.name or spelled_alike) and _same_file(one.parent, other.parent)
@@ -242,6 +280,8 @@ def convert_one(
             raise EngineError(f"not a supported document type (use {', '.join(SUPPORTED)}).")
         if src.suffix.lower() not in engine.suffixes:
             raise EngineError(f"{engine.label} can't read {src.suffix.lower()} files. Leave out --engine for this one.")
+        if left_out.is_locked(src):
+            raise EngineError(left_out.LOCKED)
         dest = _target(src, outdir)
         for pdf, document in (written or {}).items():
             if _same_entry(pdf, dest):  # a link is replaced, not followed, so what it points to stays
@@ -272,6 +312,10 @@ def convert_one(
             content = _check(result, src, produced, engine)
             if other is not None and second.PAGES in result.problems:
                 result, produced = _try_other(result, produced, src, staged, tmp / "out2", timeout, other, content)
+            result.comments = left_out.count_comments(src)
+            if result.comments:
+                result.notes.append(left_out.comments_note(result.comments))
+            dest.parent.mkdir(parents=True, exist_ok=True)
             partial = dest.with_name(dest.name + ".docpdf-partial")
             try:
                 shutil.copyfile(produced, partial)
@@ -703,7 +747,7 @@ def _list_engines(as_json: bool) -> int:
 def _print_human(r: Result) -> None:
     name = Path(r.source).name
     if not r.ok:
-        print(f"FAIL  {name}: {r.error}", file=sys.stderr)
+        print(f"FAIL  {name}: {r.error}", file=sys.stderr, flush=True)
         return
     status = "WARN" if r.warnings else "OK  "
     pages = f"{r.pages} page{'s' if r.pages != 1 else ''}"
@@ -714,6 +758,7 @@ def _print_human(r: Result) -> None:
         print(f"      Note: {note}")
     if r.visual_check.get("suggested"):
         print(f"      Worth a look at the pages: {', '.join(r.visual_check['reasons'])}.")
+    sys.stdout.flush()  # so a long run shows each document when it's done
 
 
 if __name__ == "__main__":

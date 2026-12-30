@@ -52,6 +52,7 @@ PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 CHART_URI = "http://schemas.openxmlformats.org/drawingml/2006/chart"
 
 STYLE = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
+OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
 XLINK = "{http://www.w3.org/1999/xlink}"
 
 _TEXT_PARTS = re.compile(r"^word/(header|footer|footnotes|endnotes)\d*\.xml$")
@@ -100,7 +101,7 @@ def read_content(path: Path, pdf: Optional[PdfContent] = None) -> ContentInfo:
     try:
         if suffix in (".docx", ".docm", ".dotx", ".dotm"):
             return _fitting(_read_docx, path, pdf)
-        if suffix == ".odt":
+        if suffix in (".odt", ".ott"):
             return _fitting(_read_odt, path, pdf)
     except Exception:  # a document docpdf can't read is a gap in the checks, not a reason to stop
         return ContentInfo(notes=[UNREADABLE])
@@ -400,6 +401,21 @@ def _changes_show(changed, paragraphs, pdf: Optional[PdfContent], body: str, exp
     return True if expected else None
 
 
+def _drop_comments(root: ET.Element) -> None:
+    """Take the comments out, which stand in the middle of the text and never print. The text after each one stays."""
+    for parent in list(root.iter()):
+        before = None
+        for child in list(parent):
+            if child.tag != f"{OFFICE}annotation":
+                before = child
+                continue
+            if before is None:
+                parent.text = (parent.text or "") + (child.tail or "")
+            else:
+                before.tail = (before.tail or "") + (child.tail or "")
+            parent.remove(child)
+
+
 def _read_odt(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) -> ContentInfo:
     info = ContentInfo(text_checked=True, images_checked=True)
     features = set()
@@ -408,6 +424,9 @@ def _read_odt(path: Path, pdf: Optional[PdfContent], reformatted_prints: bool) -
         root = ET.fromstring(z.read("content.xml"))
         styles = _parse(z, "styles.xml")
         hidden = odt_hides_changes(_parse(z, "settings.xml"))
+    for part in (root, styles):
+        if part is not None:
+            _drop_comments(part)
     info.changes = settle_odt(root, hidden, reformatted_prints)
     # Headers and footers are in styles.xml. They're looked at for tracked changes only, not for missing text.
     margins = [(margin, settle_odt(margin, hidden, reformatted_prints)) for margin in _odt_margins(styles)]

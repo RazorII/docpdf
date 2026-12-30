@@ -1,6 +1,6 @@
 ---
 name: docpdf
-description: Convert Word documents (.docx, .doc, .rtf, .odt) to PDF from the command line with docpdf, which converts with LibreOffice and then checks the PDF's page count, fonts, text and pictures against the document. Use whenever the user wants a Word file as a PDF (to print, sign, send, attach or upload), asks to convert doc/docx/rtf/odt to PDF, a PDF made from a Word file looks wrong, or you need to render a Word document to check how it looks (especially on macOS).
+description: Convert Word documents (.docx, .doc, .rtf, .odt, .docm and templates), or whole folders of them, to PDF from the command line with docpdf, which converts with LibreOffice and then checks the PDF's page count, fonts, text and pictures against the document. Use whenever the user wants a Word file as a PDF (to print, sign, send, attach or upload), asks to convert doc/docx/rtf/odt to PDF, a PDF made from a Word file looks wrong, or you need to render a Word document to check how it looks (especially on macOS).
 license: MIT
 compatibility: Needs docpdf 0.1.10 or newer (the plugin doesn't install it), LibreOffice, Python 3.10 or newer, and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Converting uses no network.
 ---
@@ -28,10 +28,12 @@ In a sandbox (claude.ai and the like), write PDFs where that environment hands f
 ## 2. Convert
 
 ```
-docpdf --json FILE [FILE ...] [-o OUTDIR]
+docpdf --json FILE-OR-FOLDER [...] [-o OUTDIR]
 ```
 
 - Without `-o`, each PDF is written next to its document.
+- Since docpdf 0.3.0, a folder is converted with its subfolders, and `-o` keeps them. `folders` in the output says how many documents were found and how many other files were left alone: pass that on in one line.
+- `.docm`, `.dotx`, `.dotm`, `.dot` and `.ott` work since 0.3.0 too. An older docpdf says a folder isn't found and the type isn't supported: tell the user a newer one can do it. Macros don't run during conversion.
 - docpdf refuses to replace an existing PDF. Only add `--overwrite` once the user has said the old PDF can go.
 - Two documents with the same name can't go into one `-o` folder: the second one fails, with or without `--overwrite`. Convert it into another folder.
 - Add `--strict` in scripts that must stop on any warning (exit code 4).
@@ -42,7 +44,7 @@ Exit codes: 0 converted (read the warnings anyway), 1 a document failed, 2 bad a
 
 For each entry in `results`:
 
-- `ok` false: report `error` in plain words. Don't retry with other tools without saying so.
+- `ok` false: report `error` in plain words. Don't retry with other tools without saying so. When it says the document is locked, ask the user for a copy without the password. Never ask for the password, and never try to break the lock.
 - `warnings`: every warning goes to the user, in plain words. Never call a PDF faithful while it has warnings.
 - `unexpected_fonts` not empty: the converter swapped fonts. `fonts_not_in_pdf` lists the fonts the document asked for that didn't make it in, most used first, so the first one or two are usually the ones missing from this computer. Offer to install them (or ask the user where they come from), then convert again.
 - `stand_ins` / `notes`: a font the document asks for wasn't used, and a free font with exactly the same letter widths stood in (Carlito for Calibri, Caladea for Cambria, Liberation for Arial, Helvetica, Times New Roman, Times, Courier New and Courier). Lines and pages break as in the original; only the letter shapes differ slightly. Mention it in one line, in the note's own terms: usually the font isn't installed, but on a Mac, Times and Courier are installed and LibreOffice can't use them (LibreOffice bug tdf#151883), so installing them changes nothing. It isn't a failure, unless the user needs the exact typeface (a brand font, say), in which case the original font has to be installed.
@@ -50,6 +52,7 @@ For each entry in `results`:
 - `pages` vs `expected_pages`: a difference means the layout reflowed, usually because of the font swap. `expected_pages` null with a note about the page count: the count stored in the document can't be right, so there was nothing to compare with. It isn't a failure.
 - `missing_text` not empty: those passages aren't in the PDF. Usually a text box, header or footer was dropped. Name the first one or two.
 - `unsure_text` not empty: a header or footer isn't in the PDF, and docpdf can't tell whether it should be, mostly in documents with several sections. It isn't a failure. Look at the pages, and tell the user if a letterhead or a footer is missing. In an `.odt`, docpdf never checks headers and footers, and says nothing.
+- `comments` above 0 (since 0.3.0): the document has comments, and the PDF doesn't. Say so in one line, with the number: the user may want them settled, or gone from the original, before anything is sent. `null`: docpdf couldn't tell.
 - `tracked_changes`: how many tracked changes the document has, and `shown`, whether the PDF shows them.
   - `shown` true: the PDF has the changes marked, with deleted text struck through. Tell the user before the PDF goes anywhere, with the example from the warning. For a clean copy, the user decides which changes to accept or reject; never decide that for them.
   - A warning that deleted text is shown as normal text, or a deleted picture or object as if it were still there: say so first, because nothing in the PDF marks it as deleted.

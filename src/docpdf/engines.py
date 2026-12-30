@@ -29,7 +29,7 @@ class EngineError(Exception):
 class Engine:
     name = ""
     label = ""
-    suffixes = (".docx", ".doc", ".rtf", ".odt")
+    suffixes = (".docx", ".doc", ".rtf", ".odt", ".docm", ".dotx", ".dotm", ".dot", ".ott")
     # What the engine said about its own work. None for one that says nothing docpdf can use.
     report = None
     # Set by convert() when the run worked but something the user should know

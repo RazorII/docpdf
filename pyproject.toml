@@ -7,7 +7,15 @@ build-backend = "hatchling.build"
 name = "docpdf"
 dynamic = ["version"]
 description = "Convert Word documents to PDF from the command line, then check the PDF matches the document."
-readme = "README.md"
+# PyPI's project page. The README's pictures and links to other files here would break there.
+readme = { content-type = "text/markdown", text = """
+docpdf converts Word documents to PDF from the command line, then checks that the PDF matches the document: the page
+count, the fonts, the text and the pictures. It also tells you when the PDF shows tracked changes, or leaves out the
+document's comments.
+
+It runs on macOS, Windows and Linux and needs LibreOffice, which installing this package doesn't bring. The install
+instructions are at https://github.com/RazorII/docpdf#install.
+""" }
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
