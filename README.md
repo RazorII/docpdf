@@ -75,7 +75,7 @@ LibreOffice:
 
 Run `docpdf --engines` to see what it found. If the shell says `docpdf` isn't found, uv put it in `~/.local/bin`, which isn't on your PATH yet: `uv tool update-shell` fixes that. If LibreOffice lives somewhere unusual, point `DOCPDF_SOFFICE` at its `soffice` binary.
 
-To update later, run `uv tool upgrade docpdf` or `pipx upgrade docpdf`. If you installed a wheel by its address, install once more with `uv tool install --force docpdf` first.
+To update later, run `uv tool upgrade docpdf` or `pipx upgrade docpdf`. That doesn't move a docpdf you installed by a wheel's address, as every release before 0.3.0 was. For that one, install once more with `--force` added after `install`.
 
 ## Use
 

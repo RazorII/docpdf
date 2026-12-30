@@ -90,22 +90,22 @@ def _wheel_url() -> str:
 
 
 def test_the_root_readme_installs_this_releases_wheel_by_its_address():
-    """The root README's install lines are this release's wheel, never git: the hash isn't there (the wheel's
+    """The root README installs from PyPI, or this release's wheel by its address, never git: the hash isn't there (the wheel's
     metadata embeds the README, so it can never hold the wheel's own hash), so it points to the release page."""
     assert not HEX64.search(README.read_text(encoding="utf-8")), "the root README carries a SHA-256"
     readme = README.read_text(encoding="utf-8")
     assert "git+" not in readme, "a git+ install needs git, which a Mac without the developer tools lacks"
     assert not NOT_THE_WHEEL.search(readme), "an install from a source archive or the git way"
     runs = [line for line in readme.splitlines() if INSTALLS.search(line) and " -e " not in line]
-    assert sorted(line.strip() for line in runs) == sorted([f"uv tool install {_wheel_url()}",
-                                                           f"pipx install {_wheel_url()}"]), runs
+    assert [line.strip() for line in runs] == ["uv tool install docpdf", "pipx install docpdf",
+                                               f"uv tool install {_wheel_url()}"], runs
     assert set(WHEEL_URL.findall(readme)) == {(__version__, __version__)}, WHEEL_URL.findall(readme)
     assert f"[v{__version__} release](https://github.com/{SLUG}/releases/tag/v{__version__})" in readme
     assert "the release page lists the wheel's SHA-256" in readme and "with `--force`" in readme
     # The build attestation (.github/workflows/provenance.yml) is checked on this release's wheel.
     assert f"`gh attestation verify {_wheel()} --repo {SLUG}`" in readme
     assert set(re.findall(r"docpdf-(\d+\.\d+\.\d+)-py3-none-any\.whl", readme)) == {__version__}
-    assert "upgrade docpdf" not in readme, "an upgrade doesn't move an install to a new release's wheel"
+    assert "That doesn't move a docpdf you installed by a wheel's address" in readme, "an upgrade only follows PyPI"
 
 
 def test_the_plugin_points_to_the_install_instructions():
