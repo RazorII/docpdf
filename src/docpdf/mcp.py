@@ -48,7 +48,8 @@ INSTRUCTIONS = (
     "every warning in an answer. Use pages to see how a document will print."
 )
 _PATH = "The file's full path, such as /Users/me/Documents/Letter.docx."
-# Some apps drop the pictures, and a model that never got them can make a page up (seen with Osaurus 1.0.25).
+# Some apps drop the pictures, and a model that never got them can make a page up. Seen with agents run from
+# outside Osaurus 1.0.25; its chat passes them on.
 _UNSEEN = (
     "The pages come as pictures after this text. If you can't see them, tell the user that this app didn't pass them "
     "on, and don't describe them."

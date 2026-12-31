@@ -32,6 +32,8 @@ osaurus config apply docpdf.yaml --yes
 
 The second command shows what the third will change: one new server, `docpdf`. Osaurus marks it as high risk, because it starts a program on your Mac, and adds it only with `--yes`.
 
+In a chat, Osaurus asks you before `convert` writes a PDF. The question shows only while Osaurus is the app in front, so if a conversion seems to hang, switch to Osaurus and look for it. `pages` runs without asking, since it saves nothing.
+
 **Another app**
 
 It has to start the command `docpdf mcp` and talk to it over stdio. `docpdf mcp connect claude-desktop` shows the full path to use.
@@ -54,6 +56,6 @@ The checks and the converters are the same as on the command line.
 
 The app sends what the tools answer to the model it uses: the PDF's path, the findings, which can quote the document, and the pictures of its pages. If that model runs on somebody else's servers, they get those too.
 
-Whether the assistant really sees the pictures depends on the app and the model. Some apps don't pass them on, and a small model may then describe a page it never saw. If it matters, open the PDF yourself.
+Whether the assistant really sees the pictures depends on the app and the model. In Osaurus 1.0.25 a model that can read pictures sees them in the chat window, but not when an agent is run from outside the app. If the pictures don't arrive, a small model may describe a page it never saw. If it matters, open the PDF yourself.
 
 One document is converted at a time, and the others wait. If the app cancels a call, the conversion stops.
