@@ -1,21 +1,12 @@
 [build-system]
-# Exact pin: a given commit then builds the same wheel byte for byte on macOS.
-requires = ["hatchling==1.33.0"]
+# Exact pins: a given commit then builds the same wheel byte for byte on macOS. The second one builds PyPI's page.
+requires = ["hatchling==1.33.0", "hatch-fancy-pypi-readme==25.1.0"]
 build-backend = "hatchling.build"
 
 [project]
 name = "docpdf"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "Convert Word documents to PDF from the command line, then check the PDF matches the document."
-# PyPI's project page. The README's pictures and links to other files here would break there.
-readme = { content-type = "text/markdown", text = """
-docpdf converts Word documents to PDF from the command line, then checks that the PDF matches the document: the page
-count, the fonts, the text and the pictures. It also tells you when the PDF shows tracked changes, or leaves out the
-document's comments.
-
-It runs on macOS, Windows and Linux and needs LibreOffice, which installing this package doesn't bring. The install
-instructions are at https://github.com/RazorII/docpdf#install.
-""" }
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -27,12 +18,15 @@ classifiers = [
   "Operating System :: Microsoft :: Windows",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.12",
   "Topic :: Office/Business :: Office Suites",
 ]
 # One major, the one this release was tested on: a new pypdf major reaches fresh installs only after a release has
 # tested it. From 7.3.1, because 7.2.0 and 7.3.0 can misread text set in some embedded maths fonts. pypdf 7 needs
 # Python 3.10, and so does docpdf; the test workflow runs the suite on both floors.
-dependencies = ["pypdf>=7.3.1,<8"]
+# pypdfium2 draws the pages for "docpdf pages". It brings PDFium itself and needs nothing else.
+dependencies = ["pypdf>=7.3.1,<8", "pypdfium2>=5.16.1,<6"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
@@ -42,7 +36,65 @@ docpdf = "docpdf.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/RazorII/docpdf"
+Documentation = "https://github.com/RazorII/docpdf#readme"
+Source = "https://github.com/RazorII/docpdf"
 Issues = "https://github.com/RazorII/docpdf/issues"
+"Release notes" = "https://github.com/RazorII/docpdf/releases"
+Security = "https://github.com/RazorII/docpdf/blob/main/SECURITY.md"
+
+# PyPI's project page: the parts of the README between the pypi:N markers. Links to other files here would break there,
+# so they become addresses at this release's tag.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+start-after = "<!-- pypi:1 -->\n"
+end-before = "<!-- /pypi:1 -->"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+text = "\n"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+start-after = "<!-- pypi:2 -->\n"
+end-before = "<!-- /pypi:2 -->"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+text = "\n"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+start-after = "<!-- pypi:3 -->\n"
+end-before = "<!-- /pypi:3 -->"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+text = "\n"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+start-after = "<!-- pypi:4 -->\n"
+end-before = "<!-- /pypi:4 -->"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+text = "\n"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+start-after = "<!-- pypi:5 -->\n"
+end-before = "<!-- /pypi:5 -->"
+
+# The MCP Registry reads the mcp-name line from the published page.
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+text = "\n\nThe page pictures, the second converter, Claude and other AI agents, benchmarks and known limits: [the full README on GitHub](https://github.com/RazorII/docpdf/blob/v$HFPR_VERSION/README.md).\n\n<!-- mcp-name: io.github.RazorII/docpdf -->\n"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((#[^)\s]+)\)'
+replacement = '](https://github.com/RazorII/docpdf/blob/v$HFPR_VERSION/README.md\g<1>)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(?<!!)\]\((?!https?://|mailto:|#)([^)\s]+)\)'
+replacement = '](https://github.com/RazorII/docpdf/blob/v$HFPR_VERSION/\g<1>)'
 
 [tool.hatch.version]
 path = "src/docpdf/__init__.py"

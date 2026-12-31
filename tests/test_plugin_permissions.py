@@ -25,10 +25,12 @@ RUNS_ALONE = {
               "replaces one without --overwrite",
 }
 # The commands the skill names that stay on ask, so no rule in the plugin allows them.
-STAYS_ON_ASK: dict[str, str] = {}
+STAYS_ON_ASK: dict[str, str] = {
+    "pages": "writes a picture of every page into a folder; the README names it as the command that asks",
+}
 RULE = re.compile(r"Bash\(([^()\n]*)\)")
 BARE_BASH = re.compile(r"[\"'`]Bash[\"'`]")
-# docpdf takes options, not subcommands: the first word after the program is what a rule names.
+# The first word after the program, an option or a subcommand, is what a rule names.
 CMD = re.compile(r"(?:^|(?<=[\s(]))(%s) (-{1,2}[a-z][a-z-]*|[a-z][a-z-]*)" % "|".join(re.escape(f) for f in FORMS),
                  re.M)
 

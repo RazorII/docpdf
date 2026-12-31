@@ -6,7 +6,7 @@ Turns Word documents (.docx, .doc, .rtf, .odt, .docm and templates), or whole fo
 
 - **LibreOffice is required.** docpdf converts with LibreOffice and can't convert anything without it. If it's missing, Claude tells you and points you to the install instructions, which say how to get it on each system.
 - **A place where Claude can run commands:** Claude Code on macOS, Windows or Linux, or claude.ai's own sandbox (tested 2026-10-23: LibreOffice is already installed there).
-- docpdf 0.1.10 or newer, installed as [its README says](https://github.com/RazorII/docpdf#install), with Python 3.10 or newer. The plugin doesn't install it. In claude.ai each new chat starts in a fresh sandbox, so docpdf has to be installed again in each chat.
+- docpdf 0.1.10 or newer, installed as [its README says](https://github.com/RazorII/docpdf#install), with Python 3.10 or newer. On a Mac, docpdf 0.4.0 and later need macOS 13 or newer. The plugin doesn't install it. In claude.ai each new chat starts in a fresh sandbox, so docpdf has to be installed again in each chat.
 
 ## What the plugin runs
 
@@ -49,6 +49,6 @@ Claude Code asks before each new command it runs. So that a conversion doesn't s
 }
 ```
 
-`docpdf --version` and `docpdf --engines` only report what's installed. `docpdf --json` writes a PDF next to each document (or into the folder given with `-o`), and never replaces an existing PDF unless `--overwrite` is given. Every other command stays on ask: Claude Code shows its permission prompt before Claude turns a PDF's pages into images (`pdftoppm`), for example.
+`docpdf --version` and `docpdf --engines` only report what's installed. `docpdf --json` writes a PDF next to each document (or into the folder given with `-o`), and never replaces an existing PDF unless `--overwrite` is given. Every other command stays on ask: Claude Code shows its permission prompt before Claude turns a PDF's pages into images (`docpdf pages`), for example.
 
 Source, issues and the full documentation: [github.com/RazorII/docpdf](https://github.com/RazorII/docpdf). MIT licensed.

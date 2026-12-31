@@ -47,6 +47,8 @@ EXIT_NO_ENGINE = 3
 EXIT_CHECK = 4
 EXIT_STOPPED = 130
 
+NO_CONVERTER = "No converter found. Install LibreOffice (https://www.libreoffice.org/download/) and run docpdf again."
+
 
 @dataclass
 class Result:
@@ -103,8 +105,19 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 def _main(argv: Optional[List[str]]) -> int:
+    given = sys.argv[1:] if argv is None else argv
+    if given[:1] == ["pages"]:
+        from . import pages
+
+        return pages.main(given[1:])
+    if given[:1] == ["mcp"]:
+        from . import mcp
+
+        return mcp.main(given[1:])
     parser = argparse.ArgumentParser(
         prog="docpdf",
+        epilog="docpdf pages FILE draws the pages of a document as pictures, and docpdf mcp lets apps use docpdf "
+        "(docpdf pages --help, docpdf mcp --help).",
         description="Convert Word documents (.docx, .doc, .rtf, .odt, and Word's macro and template files) to PDF "
         "with the most faithful converter installed, then check the PDF's page count, fonts, text and pictures against the document.",
     )
@@ -135,7 +148,7 @@ def _main(argv: Optional[List[str]]) -> int:
 
     if args.add_foffice or args.remove_foffice:
         # On their own only, so a rule that lets "docpdf --json ..." run unasked never lets a download through.
-        if len(sys.argv[1:] if argv is None else argv) != 1:
+        if len(given) != 1:
             parser.error("--add-foffice and --remove-foffice can't be combined with anything else")
         return addon.add() if args.add_foffice else addon.remove()
     if args.engines:
@@ -148,8 +161,7 @@ def _main(argv: Optional[List[str]]) -> int:
         msg = (
             "f-office isn't installed. See https://github.com/RazorII/docpdf#a-second-converter."
             if args.engine == "foffice"
-            else "No converter found. Install LibreOffice (https://www.libreoffice.org/download/) "
-            "and run docpdf again."
+            else NO_CONVERTER
         )
         if args.json:
             print(json.dumps({"error": msg, "results": []}, indent=2))
@@ -319,6 +331,8 @@ def convert_one(
             partial = dest.with_name(dest.name + ".docpdf-partial")
             try:
                 shutil.copyfile(produced, partial)
+                if dest.exists() and not overwrite:  # somebody else made one while the converter ran
+                    raise EngineError(f"{dest.name} appeared while docpdf was converting, so it was left alone.")
                 os.replace(partial, dest)
             finally:
                 partial.unlink(missing_ok=True)

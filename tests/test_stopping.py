@@ -76,3 +76,19 @@ def test_an_output_folder_that_cannot_be_made(tmp_path, capsys):
     with pytest.raises(SystemExit):
         cli.main(["-o", str(tmp_path / "file" / "sub"), str(tmp_path / "a.docx")])
     assert "can't make the output folder" in capsys.readouterr().err
+
+
+def test_a_pdf_that_turns_up_during_the_conversion_is_kept(tmp_path, monkeypatch, capsys):
+    doc = make_docx(tmp_path / "a.docx", ["Some words"])
+    libreoffice_makes(monkeypatch, pdf(tmp_path / "lo.pdf", [line("Some words")]))
+    check = cli._check
+
+    def meanwhile(*args):
+        (tmp_path / "a.pdf").write_text("mine")
+        return check(*args)
+
+    monkeypatch.setattr(cli, "_check", meanwhile)
+    assert cli.main([str(doc)]) == cli.EXIT_FAILED
+    assert "left alone" in capsys.readouterr().err and (tmp_path / "a.pdf").read_text() == "mine"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.docx", "a.pdf", "lo.pdf"]
+    assert cli.main([str(doc), "--overwrite"]) == cli.EXIT_OK

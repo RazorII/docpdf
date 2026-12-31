@@ -2,7 +2,7 @@
 name: docpdf
 description: Convert Word documents (.docx, .doc, .rtf, .odt, .docm and templates), or whole folders of them, to PDF from the command line with docpdf, which converts with LibreOffice and then checks the PDF's page count, fonts, text and pictures against the document. Use whenever the user wants a Word file as a PDF (to print, sign, send, attach or upload), asks to convert doc/docx/rtf/odt to PDF, a PDF made from a Word file looks wrong, or you need to render a Word document to check how it looks (especially on macOS).
 license: MIT
-compatibility: Needs docpdf 0.1.10 or newer (the plugin doesn't install it), LibreOffice, Python 3.10 or newer, and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Converting uses no network.
+compatibility: Needs docpdf 0.1.10 or newer (the plugin doesn't install it), LibreOffice, Python 3.10 or newer, macOS 13 or newer on a Mac (for docpdf 0.4.0 and later), and a shell to run commands in (Claude Code on macOS, Windows or Linux, or claude.ai's sandbox). Converting uses no network.
 ---
 
 # docpdf: Word documents to faithful PDFs
@@ -71,7 +71,7 @@ For each entry in `results`:
 
 Look at the pages when `visual_check.suggested` is true, or when the PDF is going to be printed, signed, or sent to a court, an authority or a client, whatever docpdf says. Skip the look when it's false and nothing says the PDF is headed somewhere that matters: plain text and tables, every check passed.
 
-To look, render the pages (`pdftoppm -r 60 -png file.pdf page`) and read the images. Check what a reader would notice: letterhead and logos, text boxes, tables, columns, page breaks, signature lines. For a long document (more than about 10 pages), look at the first page, the last page and the pages in `image_pages`, not every page.
+To look, draw the pages into a scratch folder and read the images: `docpdf pages file.pdf -o <scratch folder>`, with `-p 1,7,30` for some of them (since docpdf 0.4.0; with an older one, `pdftoppm -r 60 -png file.pdf page`, if it's installed). Check what a reader would notice: letterhead and logos, text boxes, tables, columns, page breaks, signature lines. For a long document (more than about 10 pages), look at the first page, the last page and the pages in `image_pages`, not every page.
 
 ## 5. Tell the user what you looked at
 
@@ -83,7 +83,7 @@ Always end with one short line about the pages, so the user knows what they're r
 
 ## Checking a Word document you made or edited
 
-When another skill has just written or changed a `.docx` and you want to see how it looks, render it with docpdf (`docpdf --json -o <scratch folder> file.docx`, then `pdftoppm`). On macOS this matters: a LibreOffice helper that forces `SAL_USE_VCLPLUGIN=svp` (Anthropic's `docx` skill does, in `scripts/office/soffice.py`) can't see the Mac's fonts, so its renders show substitute fonts and shifted line and page breaks. Judging layout from such a render leads to "fixing" problems that aren't there, or missing ones that are.
+When another skill has just written or changed a `.docx` and you want to see how it looks, render it with docpdf: `docpdf pages --json file.docx -o <scratch folder>` draws the pages and brings the same findings under `conversion` (since docpdf 0.4.0; with an older one, `docpdf --json -o <scratch folder> file.docx`, then `pdftoppm`). On macOS this matters: a LibreOffice helper that forces `SAL_USE_VCLPLUGIN=svp` (Anthropic's `docx` skill does, in `scripts/office/soffice.py`) can't see the Mac's fonts, so its renders show substitute fonts and shifted line and page breaks. Judging layout from such a render leads to "fixing" problems that aren't there, or missing ones that are.
 
 ## Don't
 
