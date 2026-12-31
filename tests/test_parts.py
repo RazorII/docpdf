@@ -125,7 +125,7 @@ def test_a_document_docpdf_cannot_read_is_a_note(tmp_path, make):
 
 
 def test_the_other_documents_of_a_run_go_on(tmp_path, libreoffice, capsys, monkeypatch):
-    first, second = make_docx(tmp_path / "a.docx", ["Kettle."]), make_docx(tmp_path / "b.docx", ["Lantern."])
+    first, second = make_docx(tmp_path / "a.docx", ["Kettle."], stored_pages=1), make_docx(tmp_path / "b.docx", ["Lantern."])
     read = content._read_docx
 
     def fails_once(path, *args):

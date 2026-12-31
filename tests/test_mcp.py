@@ -209,6 +209,11 @@ def test_the_library_is_shut(system, folder, monkeypatch, tmp_path):
     monkeypatch.setattr(mcp.platform, "system", lambda: system)
     assert mcp._is_shut(str(tmp_path / folder / "Mail" / "a.docx"))
     assert not mcp._is_shut(str(tmp_path / "Documents" / folder / "a.docx"))
+    icloud = tmp_path / folder / "Mobile Documents" / "com~apple~CloudDocs"
+    assert mcp._is_shut(str(icloud / "a.docx")) == (system != "Darwin")
+    assert mcp._is_shut(str(icloud / ".Trash" / "a.docx")) and mcp._is_shut(str(icloud.parent / "a.docx"))
+    assert mcp._is_shut(str(icloud.parent / "iCloud~md~obsidian" / "a.docx"))
+    assert mcp._is_shut(str(icloud.parent / "com~apple~CloudDocs2" / "a.docx"))
     assert not mcp._is_shut(str(tmp_path / (folder + " 2") / "a.docx")) and not mcp._is_shut(str(tmp_path))
 
 
@@ -220,6 +225,7 @@ def test_pages_come_as_pictures(app):
     assert len(pictures) == mcp.SHOWN and {p["mimeType"] for p in pictures} == {"image/png"}
     assert all(base64.b64decode(p["data"])[:4] == b"\x89PNG" for p in pictures)
     assert content[0]["text"].startswith("Pages 1 to 4 of 7.\nTo see more, call pages again with first=5.")
+    assert "If you can't see them" in content[0]["text"]
     assert content[1]["text"] == "Page 1:" and "gone" not in content[0]["text"]
     rest = app.call("pages", path=str(doc), first=5, count=6)["content"]
     assert rest[0]["text"].startswith("Pages 5 to 7 of 7.\n") and "To see more" not in rest[0]["text"]
@@ -236,12 +242,12 @@ def test_an_answer_stays_small_enough(monkeypatch, tmp_path):
     monkeypatch.setattr(mcp, "_document", lambda *_, **__: Path("a.pdf"))
     content = mcp._pages(mcp.Call(1, "pages", {}, None))
     assert sum(part["type"] == "image" for part in content) == 2
-    assert content[0]["text"] == "Pages 1 to 2 of 3.\nTo see more, call pages again with first=3."
+    assert content[0]["text"] == "Pages 1 to 2 of 3.\nTo see more, call pages again with first=3.\n" + mcp._UNSEEN
 
 
 def test_a_pdf_is_shown_without_a_converter(app):
     content = app.call("pages", path=str(pdf(app.docs / "b.pdf", [line("x")])))["content"]
-    assert content[0]["text"] == "Page 1 of 1." and app.started() == []
+    assert content[0]["text"] == "Page 1 of 1.\n" + mcp._UNSEEN and app.started() == []
     assert "type of file" in app.refused("convert", path=str(app.docs / "b.pdf"))
 
 

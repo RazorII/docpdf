@@ -628,13 +628,13 @@ def test_strict_stops_on_changes_the_pdf_shows(tmp_path, libreoffice, capsys):
     ]
     code, results = run_docpdf(capsys, "--strict", hidden)
     assert code == cli.EXIT_OK
-    assert results[0]["notes"] == [
+    assert [note for note in results[0]["notes"] if "page count" not in note] == [
         "This document has tracked changes, and its settings hide them: the PDF should read as if they were accepted."
     ]
 
 
 def test_a_document_without_changes_says_nothing(tmp_path, libreoffice, capsys):
-    code, results = run_docpdf(capsys, "--strict", make_docx(tmp_path / "plain.docx", ["No edits here."]),
+    code, results = run_docpdf(capsys, "--strict", make_docx(tmp_path / "plain.docx", ["No edits here."], stored_pages=1),
                                make_rtf(tmp_path / "rich.rtf", "No edits here."))
     assert code == cli.EXIT_OK
     assert results[0]["tracked_changes"] == {"inserted": 0, "deleted": 0, "moved": 0, "formatting": 0, "shown": False}

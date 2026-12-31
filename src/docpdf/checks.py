@@ -465,6 +465,16 @@ _SAME_WIDTHS = {
 }
 
 
+def pages_unchecked_note(suffix: str) -> str:
+    """Why the page count couldn't be compared, for a file docpdf has no page count from."""
+    if suffix.lower() in OOXML_SUFFIXES:
+        return "The page count wasn't checked: docpdf found no saved page count in this file to compare with."
+    return (
+        f"The page count wasn't checked: docpdf can't do that for {suffix.lower()} files, only for .docx, .docm, .dotx "
+        "and .dotm."
+    )
+
+
 def fonts_unchecked_note(suffix: str) -> str:
     """Why the font check couldn't run on this file, for a file whose fonts docpdf couldn't read."""
     if suffix.lower() in (".doc", ".dot"):

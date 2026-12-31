@@ -68,6 +68,17 @@ def test_a_page_count_that_cannot_be_right_is_a_note(tmp_path, capsys, libreoffi
     assert "The page count wasn't checked: the file says 1 page, but has 2 page breaks." in " ".join(r["notes"])
 
 
+def test_a_page_count_that_was_not_checked_is_said(tmp_path, capsys, libreoffice):
+    for doc, said in (
+        (make_docx(tmp_path / "a.docx", ["one"]), "found no saved page count"),
+        (make_rtf(tmp_path / "b.rtf", "one"), "can't do that for .rtf files"),
+    ):
+        code, data = run_json(["--strict", doc], capsys)
+        r = data["results"][0]
+        assert code == cli.EXIT_OK and r["expected_pages"] is None and r["warnings"] == []
+        assert [said in n for n in r["notes"] if "page count" in n] == [True], r["notes"]
+
+
 def test_a_doubtful_page_count_that_fits_needs_no_note(tmp_path, capsys, libreoffice):
     doc = make_docx(tmp_path / "a.docx", ["one"], stored_pages=1, stored_words=5000)
     code, data = run_json(["--strict", doc], capsys)

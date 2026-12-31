@@ -11,7 +11,7 @@ After every conversion docpdf compares the PDF with the document. This page expl
 
 ## The checks
 
-- **Page count.** Word records how many pages a .docx had when it was last saved. If the PDF has a different count, the layout shifted. Sometimes the recorded count can't be right, such as "1 page" for a document with ten page breaks. Then docpdf prints a note instead of comparing.
+- **Page count.** Word records how many pages a .docx had when it was last saved. If the PDF has a different count, the layout shifted. Sometimes there is no recorded count, or it can't be right, such as "1 page" for a document with ten page breaks. Then docpdf prints a note instead of comparing.
 - **Fonts.** If the PDF contains a font the document never asked for, the converter couldn't find the right one and swapped in a lookalike. That changes line breaks, spacing and often the page count.
 - **Text.** Every paragraph of the document, including footnotes, text boxes and the headers and footers it prints, has to be findable in the PDF's text. A dropped text box or letterhead shows up here. Some headers and footers docpdf can't be sure about: when one of those isn't in the PDF, it prints a note. [SUPPORT.md](../SUPPORT.md#known-and-planned) says which.
 - **Text nobody can see.** Text can be in the PDF and still not be on the page: printed below its edge, or covered by a logo or a filled box. A text search finds it, a reader doesn't, so docpdf checks where it stands.
@@ -26,7 +26,17 @@ docpdf also says when the pages are worth a look. Pictures, text boxes, drawn sh
 
 ## Which checks cover which format
 
-Formats: `.docx`, `.doc`, `.rtf` and `.odt`, documents with macros (`.docm`) and templates (`.dotx`, `.dotm`, `.dot`, `.ott`). Macros don't run: LibreOffice converts without starting them. The font check covers all of these but `.doc` and `.dot`, which get a note saying so; the text, picture, layout and tracked-changes checks cover all but `.doc`, `.dot` and `.rtf`. The page-count check needs a Word file, `.docx` or its macro and template kinds, whose saving app recorded a page count, which Word always does.
+Formats: `.docx`, `.doc`, `.rtf` and `.odt`, documents with macros (`.docm`) and templates (`.dotx`, `.dotm`, `.dot`, `.ott`). Macros don't run: LibreOffice converts without starting them. The font check covers all of these but `.doc` and `.dot`, which get a note saying so; the text, picture, layout and tracked-changes checks cover all but `.doc`, `.dot` and `.rtf`. The page-count check needs a Word file, `.docx` or its macro and template kinds, with a page count saved in it. Word saves one. In a Strict Open XML `.docx` docpdf can't read it.
+
+Whenever the page count wasn't checked, docpdf says so and why. It's a note rather than a warning, so `--strict` still passes, and `expected_pages` in `--json` is `null`. When docpdf finds no count in a Word file, the note reads:
+
+> The page count wasn't checked: docpdf found no saved page count in this file to compare with.
+
+And for the other formats, with the file's own ending:
+
+> The page count wasn't checked: docpdf can't do that for .odt files, only for .docx, .docm, .dotx and .dotm.
+
+When the saved count can't be right, the note says why docpdf doesn't trust it.
 
 ## Fonts
 

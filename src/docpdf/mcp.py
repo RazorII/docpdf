@@ -9,7 +9,7 @@ own command in a process of its own, so the answer is what the command says, a c
 and nothing the converter prints can get between the messages. One call runs at a time; the others wait.
 
 What it doesn't do: it never replaces a file, never downloads anything, takes full paths only, and stays out of hidden
-folders in the home folder and out of ~/Library (on Windows, AppData).
+folders in the home folder and out of ~/Library (on Windows, AppData). iCloud Drive's own folder is the one exception.
 """
 
 from __future__ import annotations
@@ -48,7 +48,16 @@ INSTRUCTIONS = (
     "every warning in an answer. Use pages to see how a document will print."
 )
 _PATH = "The file's full path, such as /Users/me/Documents/Letter.docx."
-_SHUT = "Hidden folders and ~/Library can't be used."
+# Some apps drop the pictures, and a model that never got them can make a page up (seen with Osaurus 1.0.25).
+_UNSEEN = (
+    "The pages come as pictures after this text. If you can't see them, tell the user that this app didn't pass them "
+    "on, and don't describe them."
+)
+_ICLOUD = ("library", "mobile documents", "com~apple~clouddocs")  # iCloud Drive's own folder, as _folded gives it
+_SHUT = (
+    "Hidden folders and ~/Library can't be used, except iCloud Drive, which is "
+    "~/Library/Mobile Documents/com~apple~CloudDocs."
+)
 TOOLS = [
     {
         "name": "convert",
@@ -141,7 +150,9 @@ def _folded(path: str) -> List[str]:
 
 
 def _is_shut(path: str) -> bool:
-    """Whether a path is in a hidden folder or the Library in the home folder, or is a hidden file there."""
+    """Whether a path is in a hidden folder or the Library in the home folder, or is a hidden file there.
+
+    iCloud Drive's own folder is in the Library too, and is open. The folders beside it belong to other apps."""
     home = os.path.expanduser("~")
     for base in {os.path.abspath(home), os.path.realpath(home)}:
         parts, above = _folded(path), _folded(base)
@@ -149,7 +160,9 @@ def _is_shut(path: str) -> bool:
         if parts[: len(above)] != above or not inside:
             continue
         system = {"Darwin": "library", "Windows": "appdata"}.get(platform.system())
-        if inside[0] == system or any(part.startswith(".") for part in inside):
+        if any(part.startswith(".") for part in inside):
+            return True
+        if inside[0] == system and not (system == "library" and tuple(inside[: len(_ICLOUD)]) == _ICLOUD):
             return True
     return False
 
@@ -297,6 +310,7 @@ def _pages(call: Call) -> List[dict]:
     lines = [f"{which} of {total}."]
     if last < total:
         lines.append(f"To see more, call pages again with first={last + 1}.")
+    lines.append(_UNSEEN)
     if said["conversion"]:
         lines += _findings(said["conversion"])
     content = [_text("\n".join(lines))]
@@ -512,7 +526,7 @@ def settings(app: str, command: List[str]) -> str:
 
 _WHERE = {
     "claude-desktop": "Add this to Claude Desktop's settings file (Settings, Developer, Edit Config), then restart the app.",
-    "osaurus": "Save this as docpdf.yaml, look at it with: osaurus config plan docpdf.yaml, then: osaurus config apply docpdf.yaml",
+    "osaurus": "Save this as docpdf.yaml, look at it with: osaurus config plan docpdf.yaml, then: osaurus config apply docpdf.yaml --yes",
 }
 
 

@@ -27,8 +27,10 @@ Then restart Claude Desktop.
 ```
 docpdf mcp connect osaurus > docpdf.yaml
 osaurus config plan docpdf.yaml
-osaurus config apply docpdf.yaml
+osaurus config apply docpdf.yaml --yes
 ```
+
+The second command shows what the third will change: one new server, `docpdf`. Osaurus marks it as high risk, because it starts a program on your Mac, and adds it only with `--yes`.
 
 **Another app**
 
@@ -47,9 +49,11 @@ The checks and the converters are the same as on the command line.
 
 - It never replaces a file. If the PDF is already there, it says so.
 - It never downloads anything, f-office included.
-- It takes full paths only, and stays out of hidden files and folders in your home folder and out of `~/Library` (on Windows, `AppData`). iCloud Drive's own folder and most other cloud folders on a Mac are inside `~/Library`, so copy a document out of there first. Desktop and Documents work, also when iCloud syncs them.
+- It takes full paths only, and stays out of hidden files and folders in your home folder and out of `~/Library` (on Windows, `AppData`). iCloud Drive is the one exception: its folder is inside `~/Library`, and docpdf can use it, but not the iCloud folders of other apps, such as Pages. Most other cloud folders on a Mac are in `~/Library` too, so copy a document from there to iCloud Drive or your Documents folder first.
 - On Windows it doesn't open network paths that start with `\\`.
 
 The app sends what the tools answer to the model it uses: the PDF's path, the findings, which can quote the document, and the pictures of its pages. If that model runs on somebody else's servers, they get those too.
+
+Whether the assistant really sees the pictures depends on the app and the model. Some apps don't pass them on, and a small model may then describe a page it never saw. If it matters, open the PDF yourself.
 
 One document is converted at a time, and the others wait. If the app cancels a call, the conversion stops.

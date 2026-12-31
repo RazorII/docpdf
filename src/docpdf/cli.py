@@ -22,6 +22,7 @@ from .checks import (
     fonts_unchecked_note,
     is_only_symbols,
     is_same_width,
+    pages_unchecked_note,
     read_pdf,
     read_source,
     stand_in_note,
@@ -444,6 +445,8 @@ def _check(result: Result, src: Path, pdf: Path, engine: Engine) -> ContentInfo:
     source = read_source(src)
     if source.pages_note:
         result.notes.append(source.pages_note)
+    elif not source.pages:
+        result.notes.append(pages_unchecked_note(src.suffix))
     doubt = why_doubted(src, source.pages, info.pages) if source.pages and source.pages != info.pages else None
     if doubt:
         result.notes.append(
