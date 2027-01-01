@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="1188" viewBox="0 0 720 1188" role="img" aria-labelledby="t d">
 <title id="t">docpdf benchmarks across releases</title>
-<desc id="d">Releases in version order: 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10, 0.1.11, 0.1.12, 0.2.0, 0.3.0.
+<desc id="d">Releases in version order: 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10, 0.1.11, 0.1.12, 0.2.0, 0.3.0, 0.4.0.
 Panel Same number of pages as Word's PDF (higher is better, in %).
-  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.1 85.3, 0.1.2 85.3, 0.1.3 85.3, 0.1.4 85.3, 0.1.5 85.3, 0.1.6 85.3, 0.1.7 85.3, 0.1.8 85.3, 0.1.9 85.3, 0.1.10 85.3, 0.1.11 85.3, 0.1.12 85.3, 0.2.0 85.3, 0.3.0 85.3.
+  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.1 85.3, 0.1.2 85.3, 0.1.3 85.3, 0.1.4 85.3, 0.1.5 85.3, 0.1.6 85.3, 0.1.7 85.3, 0.1.8 85.3, 0.1.9 85.3, 0.1.10 85.3, 0.1.11 85.3, 0.1.12 85.3, 0.2.0 85.3, 0.3.0 85.3, 0.4.0 85.3.
 Panel Different page counts docpdf warns about (higher is better, in %).
-  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.1 83.6, 0.1.2 83.6, 0.1.3 83.6, 0.1.4 83.6, 0.1.5 83.6, 0.1.6 83.6, 0.1.7 83.6, 0.1.8 83.6, 0.1.9 83.6, 0.1.10 83.6, 0.1.11 83.6, 0.1.12 82.2, 0.2.0 82.2, 0.3.0 82.2.
+  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.1 83.6, 0.1.2 83.6, 0.1.3 83.6, 0.1.4 83.6, 0.1.5 83.6, 0.1.6 83.6, 0.1.7 83.6, 0.1.8 83.6, 0.1.9 83.6, 0.1.10 83.6, 0.1.11 83.6, 0.1.12 82.2, 0.2.0 82.2, 0.3.0 82.2, 0.4.0 82.2.
 Panel Documents without a warning (higher is better, in %).
-  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.1 37.2, 0.1.2 73, 0.1.3 66, 0.1.4 66, 0.1.5 66, 0.1.6 66, 0.1.7 66.2, 0.1.8 66.2, 0.1.9 66.2, 0.1.10 67.2, 0.1.11 68.6, 0.1.12 73.6, 0.2.0 73, 0.3.0 73.
+  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.1 37.2, 0.1.2 73, 0.1.3 66, 0.1.4 66, 0.1.5 66, 0.1.6 66, 0.1.7 66.2, 0.1.8 66.2, 0.1.9 66.2, 0.1.10 67.2, 0.1.11 68.6, 0.1.12 73.6, 0.2.0 73, 0.3.0 73, 0.4.0 73.
 Panel Fonts per document that it doesn't ask for (lower is better).
-  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.1 1.138, 0.1.2 0.208, 0.1.3 0.206, 0.1.4 0.212, 0.1.5 0.208, 0.1.6 0.208, 0.1.7 0.202, 0.1.8 0.204, 0.1.9 0.204, 0.1.10 0.204, 0.1.11 0.204, 0.1.12 0.206, 0.2.0 0.202, 0.3.0 0.204.
+  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.1 1.138, 0.1.2 0.208, 0.1.3 0.206, 0.1.4 0.212, 0.1.5 0.208, 0.1.6 0.208, 0.1.7 0.202, 0.1.8 0.204, 0.1.9 0.204, 0.1.10 0.204, 0.1.11 0.204, 0.1.12 0.206, 0.2.0 0.202, 0.3.0 0.204, 0.4.0 0.204.
 Panel Seconds per document (lower is better, in s).
-  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.11 1.53, 0.1.12 1.54, 0.3.0 1.59.</desc>
+  MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4: 0.1.11 1.53, 0.1.12 1.54, 0.3.0 1.59, 0.4.0 1.61.</desc>
 <style>svg{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .bg{fill:#fcfcfb}.t1{fill:#0b0b0b}.t2{fill:#52514e}.t3{fill:#898781}.grid{stroke:#e1e0d9}.axis{stroke:#c3c2b7}.ring{stroke:#fcfcfb}.lead{stroke:#898781}.halo{stroke:#fcfcfb;stroke-width:3px;stroke-linejoin:round;paint-order:stroke}.s1{stroke:#2a78d6}.f1{fill:#2a78d6}.s2{stroke:#eb6834}.f2{fill:#eb6834}.s3{stroke:#1baf7a}.f3{fill:#1baf7a}.s4{stroke:#eda100}.f4{fill:#eda100}.s5{stroke:#e87ba4}.f5{fill:#e87ba4}.s6{stroke:#008300}.f6{fill:#008300}.s7{stroke:#6250d6}.f7{fill:#6250d6}.s8{stroke:#e34948}.f8{fill:#e34948}
 @media (prefers-color-scheme:dark){.bg{fill:#1a1a19}.t1{fill:#f0efec}.t2{fill:#c3c2b7}.t3{fill:#898781}.grid{stroke:#2c2c2a}.axis{stroke:#383835}.ring{stroke:#1a1a19}.lead{stroke:#898781}.halo{stroke:#1a1a19;stroke-width:3px;stroke-linejoin:round;paint-order:stroke}.s1{stroke:#3987e5}.f1{fill:#3987e5}.s2{stroke:#d95926}.f2{fill:#d95926}.s3{stroke:#199e70}.f3{fill:#199e70}.s4{stroke:#c98500}.f4{fill:#c98500}.s5{stroke:#d55181}.f5{fill:#d55181}.s6{stroke:#0ca30c}.f6{fill:#0ca30c}.s7{stroke:#9085e9}.f7{fill:#9085e9}.s8{stroke:#e66767}.f8{fill:#e66767}}</style>
@@ -31,28 +31,29 @@ Panel Seconds per document (lower is better, in s).
 <line class="grid" x1="56" y1="98" x2="608" y2="98" stroke-width="1"/>
 <text class="t3" x="48" y="102" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">90.0</text>
 <text class="t3" x="68" y="264" font-size="11" text-anchor="middle">0.1.1</text>
-<text class="t3" x="149.2" y="264" font-size="11" text-anchor="middle">0.1.3</text>
-<text class="t3" x="230.5" y="264" font-size="11" text-anchor="middle">0.1.5</text>
-<text class="t3" x="311.7" y="264" font-size="11" text-anchor="middle">0.1.7</text>
-<text class="t3" x="392.9" y="264" font-size="11" text-anchor="middle">0.1.9</text>
-<text class="t3" x="474.2" y="264" font-size="11" text-anchor="middle">0.1.11</text>
-<text class="t3" x="555.4" y="264" font-size="11" text-anchor="middle">0.2.0</text>
-<text class="t3" x="596" y="264" font-size="11" text-anchor="middle">0.3.0</text>
-<path class="s1" d="M68,168.5 L108.6,168.5 L149.2,168.5 L189.8,168.5 L230.5,168.5 L271.1,168.5 L311.7,168.5 L352.3,168.5 L392.9,168.5 L433.5,168.5 L474.2,168.5 L514.8,168.5 L555.4,168.5 L596,168.5" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text class="t3" x="143.4" y="264" font-size="11" text-anchor="middle">0.1.3</text>
+<text class="t3" x="218.9" y="264" font-size="11" text-anchor="middle">0.1.5</text>
+<text class="t3" x="294.3" y="264" font-size="11" text-anchor="middle">0.1.7</text>
+<text class="t3" x="369.7" y="264" font-size="11" text-anchor="middle">0.1.9</text>
+<text class="t3" x="445.1" y="264" font-size="11" text-anchor="middle">0.1.11</text>
+<text class="t3" x="520.6" y="264" font-size="11" text-anchor="middle">0.2.0</text>
+<text class="t3" x="596" y="264" font-size="11" text-anchor="middle">0.4.0</text>
+<path class="s1" d="M68,168.5 L105.7,168.5 L143.4,168.5 L181.1,168.5 L218.9,168.5 L256.6,168.5 L294.3,168.5 L332,168.5 L369.7,168.5 L407.4,168.5 L445.1,168.5 L482.9,168.5 L520.6,168.5 L558.3,168.5 L596,168.5" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle class="f1 ring" cx="68" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.1: 85.3%</title></circle>
-<circle class="f1 ring" cx="108.6" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.2: 85.3%</title></circle>
-<circle class="f1 ring" cx="149.2" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.3: 85.3%</title></circle>
-<circle class="f1 ring" cx="189.8" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.4: 85.3%</title></circle>
-<circle class="f1 ring" cx="230.5" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.5: 85.3%</title></circle>
-<circle class="f1 ring" cx="271.1" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.6: 85.3%</title></circle>
-<circle class="f1 ring" cx="311.7" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.7: 85.3%</title></circle>
-<circle class="f1 ring" cx="352.3" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.8: 85.3%</title></circle>
-<circle class="f1 ring" cx="392.9" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.9: 85.3%</title></circle>
-<circle class="f1 ring" cx="433.5" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.10: 85.3%</title></circle>
-<circle class="f1 ring" cx="474.2" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 85.3%</title></circle>
-<circle class="f1 ring" cx="514.8" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 85.3%</title></circle>
-<circle class="f1 ring" cx="555.4" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.2.0: 85.3%</title></circle>
-<circle class="f1 ring" cx="596" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 85.3%</title></circle>
+<circle class="f1 ring" cx="105.7" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.2: 85.3%</title></circle>
+<circle class="f1 ring" cx="143.4" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.3: 85.3%</title></circle>
+<circle class="f1 ring" cx="181.1" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.4: 85.3%</title></circle>
+<circle class="f1 ring" cx="218.9" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.5: 85.3%</title></circle>
+<circle class="f1 ring" cx="256.6" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.6: 85.3%</title></circle>
+<circle class="f1 ring" cx="294.3" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.7: 85.3%</title></circle>
+<circle class="f1 ring" cx="332" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.8: 85.3%</title></circle>
+<circle class="f1 ring" cx="369.7" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.9: 85.3%</title></circle>
+<circle class="f1 ring" cx="407.4" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.10: 85.3%</title></circle>
+<circle class="f1 ring" cx="445.1" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 85.3%</title></circle>
+<circle class="f1 ring" cx="482.9" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 85.3%</title></circle>
+<circle class="f1 ring" cx="520.6" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.2.0: 85.3%</title></circle>
+<circle class="f1 ring" cx="558.3" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 85.3%</title></circle>
+<circle class="f1 ring" cx="596" cy="168.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.4.0: 85.3%</title></circle>
 <text class="t1" x="622" y="172.5" font-size="12" font-weight="600">85.3%</text>
 </g>
 <g role="img" aria-label="Different page counts docpdf warns about (%), ↑ higher is better">
@@ -69,28 +70,29 @@ Panel Seconds per document (lower is better, in s).
 <line class="grid" x1="56" y1="322" x2="608" y2="322" stroke-width="1"/>
 <text class="t3" x="48" y="326" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">87.5</text>
 <text class="t3" x="68" y="488" font-size="11" text-anchor="middle">0.1.1</text>
-<text class="t3" x="149.2" y="488" font-size="11" text-anchor="middle">0.1.3</text>
-<text class="t3" x="230.5" y="488" font-size="11" text-anchor="middle">0.1.5</text>
-<text class="t3" x="311.7" y="488" font-size="11" text-anchor="middle">0.1.7</text>
-<text class="t3" x="392.9" y="488" font-size="11" text-anchor="middle">0.1.9</text>
-<text class="t3" x="474.2" y="488" font-size="11" text-anchor="middle">0.1.11</text>
-<text class="t3" x="555.4" y="488" font-size="11" text-anchor="middle">0.2.0</text>
-<text class="t3" x="596" y="488" font-size="11" text-anchor="middle">0.3.0</text>
-<path class="s1" d="M68,380.5 L108.6,380.5 L149.2,380.5 L189.8,380.5 L230.5,380.5 L271.1,380.5 L311.7,380.5 L352.3,380.5 L392.9,380.5 L433.5,380.5 L474.2,380.5 L514.8,401.5 L555.4,401.5 L596,401.5" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text class="t3" x="143.4" y="488" font-size="11" text-anchor="middle">0.1.3</text>
+<text class="t3" x="218.9" y="488" font-size="11" text-anchor="middle">0.1.5</text>
+<text class="t3" x="294.3" y="488" font-size="11" text-anchor="middle">0.1.7</text>
+<text class="t3" x="369.7" y="488" font-size="11" text-anchor="middle">0.1.9</text>
+<text class="t3" x="445.1" y="488" font-size="11" text-anchor="middle">0.1.11</text>
+<text class="t3" x="520.6" y="488" font-size="11" text-anchor="middle">0.2.0</text>
+<text class="t3" x="596" y="488" font-size="11" text-anchor="middle">0.4.0</text>
+<path class="s1" d="M68,380.5 L105.7,380.5 L143.4,380.5 L181.1,380.5 L218.9,380.5 L256.6,380.5 L294.3,380.5 L332,380.5 L369.7,380.5 L407.4,380.5 L445.1,380.5 L482.9,401.5 L520.6,401.5 L558.3,401.5 L596,401.5" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle class="f1 ring" cx="68" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.1: 83.6%</title></circle>
-<circle class="f1 ring" cx="108.6" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.2: 83.6%</title></circle>
-<circle class="f1 ring" cx="149.2" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.3: 83.6%</title></circle>
-<circle class="f1 ring" cx="189.8" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.4: 83.6%</title></circle>
-<circle class="f1 ring" cx="230.5" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.5: 83.6%</title></circle>
-<circle class="f1 ring" cx="271.1" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.6: 83.6%</title></circle>
-<circle class="f1 ring" cx="311.7" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.7: 83.6%</title></circle>
-<circle class="f1 ring" cx="352.3" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.8: 83.6%</title></circle>
-<circle class="f1 ring" cx="392.9" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.9: 83.6%</title></circle>
-<circle class="f1 ring" cx="433.5" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.10: 83.6%</title></circle>
-<circle class="f1 ring" cx="474.2" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 83.6%</title></circle>
-<circle class="f1 ring" cx="514.8" cy="401.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 82.2%</title></circle>
-<circle class="f1 ring" cx="555.4" cy="401.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.2.0: 82.2%</title></circle>
-<circle class="f1 ring" cx="596" cy="401.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 82.2%</title></circle>
+<circle class="f1 ring" cx="105.7" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.2: 83.6%</title></circle>
+<circle class="f1 ring" cx="143.4" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.3: 83.6%</title></circle>
+<circle class="f1 ring" cx="181.1" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.4: 83.6%</title></circle>
+<circle class="f1 ring" cx="218.9" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.5: 83.6%</title></circle>
+<circle class="f1 ring" cx="256.6" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.6: 83.6%</title></circle>
+<circle class="f1 ring" cx="294.3" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.7: 83.6%</title></circle>
+<circle class="f1 ring" cx="332" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.8: 83.6%</title></circle>
+<circle class="f1 ring" cx="369.7" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.9: 83.6%</title></circle>
+<circle class="f1 ring" cx="407.4" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.10: 83.6%</title></circle>
+<circle class="f1 ring" cx="445.1" cy="380.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 83.6%</title></circle>
+<circle class="f1 ring" cx="482.9" cy="401.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 82.2%</title></circle>
+<circle class="f1 ring" cx="520.6" cy="401.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.2.0: 82.2%</title></circle>
+<circle class="f1 ring" cx="558.3" cy="401.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 82.2%</title></circle>
+<circle class="f1 ring" cx="596" cy="401.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.4.0: 82.2%</title></circle>
 <text class="t1" x="622" y="405.5" font-size="12" font-weight="600">82.2%</text>
 </g>
 <g role="img" aria-label="Documents without a warning (%), ↑ higher is better">
@@ -109,28 +111,29 @@ Panel Seconds per document (lower is better, in s).
 <line class="grid" x1="56" y1="546" x2="608" y2="546" stroke-width="1"/>
 <text class="t3" x="48" y="550" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">80</text>
 <text class="t3" x="68" y="712" font-size="11" text-anchor="middle">0.1.1</text>
-<text class="t3" x="149.2" y="712" font-size="11" text-anchor="middle">0.1.3</text>
-<text class="t3" x="230.5" y="712" font-size="11" text-anchor="middle">0.1.5</text>
-<text class="t3" x="311.7" y="712" font-size="11" text-anchor="middle">0.1.7</text>
-<text class="t3" x="392.9" y="712" font-size="11" text-anchor="middle">0.1.9</text>
-<text class="t3" x="474.2" y="712" font-size="11" text-anchor="middle">0.1.11</text>
-<text class="t3" x="555.4" y="712" font-size="11" text-anchor="middle">0.2.0</text>
-<text class="t3" x="596" y="712" font-size="11" text-anchor="middle">0.3.0</text>
-<path class="s1" d="M68,674.4 L108.6,567 L149.2,588 L189.8,588 L230.5,588 L271.1,588 L311.7,587.4 L352.3,587.4 L392.9,587.4 L433.5,584.4 L474.2,580.2 L514.8,565.2 L555.4,567 L596,567" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text class="t3" x="143.4" y="712" font-size="11" text-anchor="middle">0.1.3</text>
+<text class="t3" x="218.9" y="712" font-size="11" text-anchor="middle">0.1.5</text>
+<text class="t3" x="294.3" y="712" font-size="11" text-anchor="middle">0.1.7</text>
+<text class="t3" x="369.7" y="712" font-size="11" text-anchor="middle">0.1.9</text>
+<text class="t3" x="445.1" y="712" font-size="11" text-anchor="middle">0.1.11</text>
+<text class="t3" x="520.6" y="712" font-size="11" text-anchor="middle">0.2.0</text>
+<text class="t3" x="596" y="712" font-size="11" text-anchor="middle">0.4.0</text>
+<path class="s1" d="M68,674.4 L105.7,567 L143.4,588 L181.1,588 L218.9,588 L256.6,588 L294.3,587.4 L332,587.4 L369.7,587.4 L407.4,584.4 L445.1,580.2 L482.9,565.2 L520.6,567 L558.3,567 L596,567" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle class="f1 ring" cx="68" cy="674.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.1: 37.2%</title></circle>
-<circle class="f1 ring" cx="108.6" cy="567" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.2: 73%</title></circle>
-<circle class="f1 ring" cx="149.2" cy="588" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.3: 66%</title></circle>
-<circle class="f1 ring" cx="189.8" cy="588" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.4: 66%</title></circle>
-<circle class="f1 ring" cx="230.5" cy="588" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.5: 66%</title></circle>
-<circle class="f1 ring" cx="271.1" cy="588" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.6: 66%</title></circle>
-<circle class="f1 ring" cx="311.7" cy="587.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.7: 66.2%</title></circle>
-<circle class="f1 ring" cx="352.3" cy="587.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.8: 66.2%</title></circle>
-<circle class="f1 ring" cx="392.9" cy="587.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.9: 66.2%</title></circle>
-<circle class="f1 ring" cx="433.5" cy="584.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.10: 67.2%</title></circle>
-<circle class="f1 ring" cx="474.2" cy="580.2" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 68.6%</title></circle>
-<circle class="f1 ring" cx="514.8" cy="565.2" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 73.6%</title></circle>
-<circle class="f1 ring" cx="555.4" cy="567" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.2.0: 73%</title></circle>
-<circle class="f1 ring" cx="596" cy="567" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 73%</title></circle>
+<circle class="f1 ring" cx="105.7" cy="567" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.2: 73%</title></circle>
+<circle class="f1 ring" cx="143.4" cy="588" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.3: 66%</title></circle>
+<circle class="f1 ring" cx="181.1" cy="588" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.4: 66%</title></circle>
+<circle class="f1 ring" cx="218.9" cy="588" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.5: 66%</title></circle>
+<circle class="f1 ring" cx="256.6" cy="588" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.6: 66%</title></circle>
+<circle class="f1 ring" cx="294.3" cy="587.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.7: 66.2%</title></circle>
+<circle class="f1 ring" cx="332" cy="587.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.8: 66.2%</title></circle>
+<circle class="f1 ring" cx="369.7" cy="587.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.9: 66.2%</title></circle>
+<circle class="f1 ring" cx="407.4" cy="584.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.10: 67.2%</title></circle>
+<circle class="f1 ring" cx="445.1" cy="580.2" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 68.6%</title></circle>
+<circle class="f1 ring" cx="482.9" cy="565.2" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 73.6%</title></circle>
+<circle class="f1 ring" cx="520.6" cy="567" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.2.0: 73%</title></circle>
+<circle class="f1 ring" cx="558.3" cy="567" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 73%</title></circle>
+<circle class="f1 ring" cx="596" cy="567" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.4.0: 73%</title></circle>
 <text class="t1" x="622" y="571" font-size="12" font-weight="600">73%</text>
 </g>
 <g role="img" aria-label="Fonts per document that it doesn't ask for, ↓ lower is better">
@@ -149,28 +152,29 @@ Panel Seconds per document (lower is better, in s).
 <line class="grid" x1="56" y1="770" x2="608" y2="770" stroke-width="1"/>
 <text class="t3" x="48" y="774" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.25</text>
 <text class="t3" x="68" y="936" font-size="11" text-anchor="middle">0.1.1</text>
-<text class="t3" x="149.2" y="936" font-size="11" text-anchor="middle">0.1.3</text>
-<text class="t3" x="230.5" y="936" font-size="11" text-anchor="middle">0.1.5</text>
-<text class="t3" x="311.7" y="936" font-size="11" text-anchor="middle">0.1.7</text>
-<text class="t3" x="392.9" y="936" font-size="11" text-anchor="middle">0.1.9</text>
-<text class="t3" x="474.2" y="936" font-size="11" text-anchor="middle">0.1.11</text>
-<text class="t3" x="555.4" y="936" font-size="11" text-anchor="middle">0.2.0</text>
-<text class="t3" x="596" y="936" font-size="11" text-anchor="middle">0.3.0</text>
-<path class="s1" d="M68,783.4 L108.6,895 L149.2,895.3 L189.8,894.6 L230.5,895 L271.1,895 L311.7,895.8 L352.3,895.5 L392.9,895.5 L433.5,895.5 L474.2,895.5 L514.8,895.3 L555.4,895.8 L596,895.5" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text class="t3" x="143.4" y="936" font-size="11" text-anchor="middle">0.1.3</text>
+<text class="t3" x="218.9" y="936" font-size="11" text-anchor="middle">0.1.5</text>
+<text class="t3" x="294.3" y="936" font-size="11" text-anchor="middle">0.1.7</text>
+<text class="t3" x="369.7" y="936" font-size="11" text-anchor="middle">0.1.9</text>
+<text class="t3" x="445.1" y="936" font-size="11" text-anchor="middle">0.1.11</text>
+<text class="t3" x="520.6" y="936" font-size="11" text-anchor="middle">0.2.0</text>
+<text class="t3" x="596" y="936" font-size="11" text-anchor="middle">0.4.0</text>
+<path class="s1" d="M68,783.4 L105.7,895 L143.4,895.3 L181.1,894.6 L218.9,895 L256.6,895 L294.3,895.8 L332,895.5 L369.7,895.5 L407.4,895.5 L445.1,895.5 L482.9,895.3 L520.6,895.8 L558.3,895.5 L596,895.5" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle class="f1 ring" cx="68" cy="783.4" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.1: 1.138</title></circle>
-<circle class="f1 ring" cx="108.6" cy="895" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.2: 0.208</title></circle>
-<circle class="f1 ring" cx="149.2" cy="895.3" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.3: 0.206</title></circle>
-<circle class="f1 ring" cx="189.8" cy="894.6" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.4: 0.212</title></circle>
-<circle class="f1 ring" cx="230.5" cy="895" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.5: 0.208</title></circle>
-<circle class="f1 ring" cx="271.1" cy="895" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.6: 0.208</title></circle>
-<circle class="f1 ring" cx="311.7" cy="895.8" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.7: 0.202</title></circle>
-<circle class="f1 ring" cx="352.3" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.8: 0.204</title></circle>
-<circle class="f1 ring" cx="392.9" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.9: 0.204</title></circle>
-<circle class="f1 ring" cx="433.5" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.10: 0.204</title></circle>
-<circle class="f1 ring" cx="474.2" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 0.204</title></circle>
-<circle class="f1 ring" cx="514.8" cy="895.3" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 0.206</title></circle>
-<circle class="f1 ring" cx="555.4" cy="895.8" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.2.0: 0.202</title></circle>
-<circle class="f1 ring" cx="596" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 0.204</title></circle>
+<circle class="f1 ring" cx="105.7" cy="895" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.2: 0.208</title></circle>
+<circle class="f1 ring" cx="143.4" cy="895.3" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.3: 0.206</title></circle>
+<circle class="f1 ring" cx="181.1" cy="894.6" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.4: 0.212</title></circle>
+<circle class="f1 ring" cx="218.9" cy="895" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.5: 0.208</title></circle>
+<circle class="f1 ring" cx="256.6" cy="895" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.6: 0.208</title></circle>
+<circle class="f1 ring" cx="294.3" cy="895.8" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.7: 0.202</title></circle>
+<circle class="f1 ring" cx="332" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.8: 0.204</title></circle>
+<circle class="f1 ring" cx="369.7" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.9: 0.204</title></circle>
+<circle class="f1 ring" cx="407.4" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.10: 0.204</title></circle>
+<circle class="f1 ring" cx="445.1" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 0.204</title></circle>
+<circle class="f1 ring" cx="482.9" cy="895.3" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 0.206</title></circle>
+<circle class="f1 ring" cx="520.6" cy="895.8" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.2.0: 0.202</title></circle>
+<circle class="f1 ring" cx="558.3" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 0.204</title></circle>
+<circle class="f1 ring" cx="596" cy="895.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.4.0: 0.204</title></circle>
 <text class="t1" x="622" y="899.5" font-size="12" font-weight="600">0.204</text>
 </g>
 <g role="img" aria-label="Seconds per document (s), ↓ lower is better">
@@ -178,26 +182,29 @@ Panel Seconds per document (lower is better, in s).
 <text class="t3" x="704" y="978" font-size="12" text-anchor="end">↓ lower is better</text>
 <line class="axis" x1="56" y1="1144" x2="608" y2="1144" stroke-width="1"/>
 <text class="t3" x="48" y="1148" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.45</text>
-<line class="grid" x1="56" y1="1106.5" x2="608" y2="1106.5" stroke-width="1"/>
-<text class="t3" x="48" y="1110.5" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.50</text>
-<line class="grid" x1="56" y1="1069" x2="608" y2="1069" stroke-width="1"/>
-<text class="t3" x="48" y="1073" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.55</text>
-<line class="grid" x1="56" y1="1031.5" x2="608" y2="1031.5" stroke-width="1"/>
-<text class="t3" x="48" y="1035.5" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.60</text>
+<line class="grid" x1="56" y1="1114" x2="608" y2="1114" stroke-width="1"/>
+<text class="t3" x="48" y="1118" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.50</text>
+<line class="grid" x1="56" y1="1084" x2="608" y2="1084" stroke-width="1"/>
+<text class="t3" x="48" y="1088" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.55</text>
+<line class="grid" x1="56" y1="1054" x2="608" y2="1054" stroke-width="1"/>
+<text class="t3" x="48" y="1058" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.60</text>
+<line class="grid" x1="56" y1="1024" x2="608" y2="1024" stroke-width="1"/>
+<text class="t3" x="48" y="1028" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.65</text>
 <line class="grid" x1="56" y1="994" x2="608" y2="994" stroke-width="1"/>
-<text class="t3" x="48" y="998" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.65</text>
+<text class="t3" x="48" y="998" font-size="11" text-anchor="end" style="font-variant-numeric:tabular-nums">1.70</text>
 <text class="t3" x="68" y="1160" font-size="11" text-anchor="middle">0.1.1</text>
-<text class="t3" x="149.2" y="1160" font-size="11" text-anchor="middle">0.1.3</text>
-<text class="t3" x="230.5" y="1160" font-size="11" text-anchor="middle">0.1.5</text>
-<text class="t3" x="311.7" y="1160" font-size="11" text-anchor="middle">0.1.7</text>
-<text class="t3" x="392.9" y="1160" font-size="11" text-anchor="middle">0.1.9</text>
-<text class="t3" x="474.2" y="1160" font-size="11" text-anchor="middle">0.1.11</text>
-<text class="t3" x="555.4" y="1160" font-size="11" text-anchor="middle">0.2.0</text>
-<text class="t3" x="596" y="1160" font-size="11" text-anchor="middle">0.3.0</text>
-<path class="s1" d="M474.2,1084 L514.8,1076.5 L596,1039" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle class="f1 ring" cx="474.2" cy="1084" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 1.53 s</title></circle>
-<circle class="f1 ring" cx="514.8" cy="1076.5" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 1.54 s</title></circle>
-<circle class="f1 ring" cx="596" cy="1039" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 1.59 s</title></circle>
-<text class="t1" x="622" y="1043" font-size="12" font-weight="600">1.59 s</text>
+<text class="t3" x="143.4" y="1160" font-size="11" text-anchor="middle">0.1.3</text>
+<text class="t3" x="218.9" y="1160" font-size="11" text-anchor="middle">0.1.5</text>
+<text class="t3" x="294.3" y="1160" font-size="11" text-anchor="middle">0.1.7</text>
+<text class="t3" x="369.7" y="1160" font-size="11" text-anchor="middle">0.1.9</text>
+<text class="t3" x="445.1" y="1160" font-size="11" text-anchor="middle">0.1.11</text>
+<text class="t3" x="520.6" y="1160" font-size="11" text-anchor="middle">0.2.0</text>
+<text class="t3" x="596" y="1160" font-size="11" text-anchor="middle">0.4.0</text>
+<path class="s1" d="M445.1,1096 L482.9,1090 L558.3,1060 L596,1048" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle class="f1 ring" cx="445.1" cy="1096" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.11: 1.53 s</title></circle>
+<circle class="f1 ring" cx="482.9" cy="1090" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.1.12: 1.54 s</title></circle>
+<circle class="f1 ring" cx="558.3" cy="1060" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.3.0: 1.59 s</title></circle>
+<circle class="f1 ring" cx="596" cy="1048" r="4" stroke-width="2"><title>MacBook Pro, Apple M5 Pro, 64 GB · happendev/office-render-corpus @39314a8 · libreoffice-26.8.4, 0.4.0: 1.61 s</title></circle>
+<text class="t1" x="622" y="1052" font-size="12" font-weight="600">1.61 s</text>
 </g>
 </svg>
