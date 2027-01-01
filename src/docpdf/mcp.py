@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import json
 import os
 import platform
@@ -47,18 +48,22 @@ INSTRUCTIONS = (
     "docpdf converts Word documents on this computer to PDF and checks the PDF against the document. Tell the user "
     "every warning in an answer. Use pages to see how a document will print."
 )
-_PATH = "The file's full path, such as /Users/me/Documents/Letter.docx."
+_PATH = "The file's full path, such as " + {
+    "Darwin": "/Users/me/Documents/Letter.docx.",
+    "Windows": "C:\\Users\\me\\Documents\\Letter.docx.",
+}.get(platform.system(), "/home/me/Documents/Letter.docx.")
 # Some apps drop the pictures, and a model that never got them can make a page up. Seen with agents run from
 # outside Osaurus 1.0.25; its chat passes them on.
 _UNSEEN = (
-    "The pages come as pictures after this text. If you can't see them, tell the user that this app didn't pass them "
-    "on, and don't describe them."
+    "The pages come as pictures after this text. If you can't see them, tell the user that the pictures didn't reach "
+    "you, and don't describe them."
 )
 _ICLOUD = ("library", "mobile documents", "com~apple~clouddocs")  # iCloud Drive's own folder, as _folded gives it
-_SHUT = (
-    "Hidden folders and ~/Library can't be used, except iCloud Drive, which is "
-    "~/Library/Mobile Documents/com~apple~CloudDocs."
-)
+_SHUT = {
+    "Darwin": "Hidden folders and ~/Library can't be used, except iCloud Drive, which is "
+    "~/Library/Mobile Documents/com~apple~CloudDocs.",
+    "Windows": "Hidden folders and AppData can't be used, nor network paths that start with \\\\.",
+}.get(platform.system(), "Hidden folders can't be used.")
 TOOLS = [
     {
         "name": "convert",
@@ -150,12 +155,33 @@ def _folded(path: str) -> List[str]:
     return [unicodedata.normalize("NFC", part).casefold() for part in Path(path).parts]
 
 
+def _true(path: str) -> str:
+    """Where macOS says a file is. It has other names there that no link gives away, such as
+    /System/Volumes/Data/Users/me for /Users/me, and /.vol with the file's number."""
+    if platform.system() != "Darwin" or sys.platform != "darwin":
+        return path
+    import fcntl
+
+    try:
+        # Opened for events only, which doesn't fetch a file that is still in iCloud.
+        handle = os.open(path, getattr(os, "O_EVTONLY", 0x8000))
+    except (FileNotFoundError, NotADirectoryError):
+        return path  # not there, which the caller finds out
+    try:
+        return os.fsdecode(fcntl.fcntl(handle, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0])
+    finally:
+        os.close(handle)
+
+
 def _is_shut(path: str) -> bool:
     """Whether a path is in a hidden folder or the Library in the home folder, or is a hidden file there.
 
     iCloud Drive's own folder is in the Library too, and is open. The folders beside it belong to other apps."""
     home = os.path.expanduser("~")
-    for base in {os.path.abspath(home), os.path.realpath(home)}:
+    bases = {os.path.abspath(home), os.path.realpath(home)}
+    with contextlib.suppress(OSError):
+        bases.add(_true(home))
+    for base in bases:
         parts, above = _folded(path), _folded(base)
         inside = parts[len(above) :]
         if parts[: len(above)] != above or not inside:
@@ -176,14 +202,19 @@ def _checked(value: Any, what: str) -> Path:
     if not os.path.isabs(value) or (os.name == "nt" and not os.path.splitdrive(value)[0]):
         raise Refused(f"Give the {what}'s full path, starting at the top of the disk, not a relative one or one with ~.")
     path = os.path.abspath(value)
+    try:
+        true = _true(path)
+    except OSError as exc:
+        raise Refused(f"docpdf can't open that {what}, so it leaves it alone. Ask the user for one elsewhere.") from exc
     # Also where a link leads, so that a link in Documents opens no way in.
-    if _is_shut(path) or _is_shut(os.path.realpath(path)):
-        raise Refused(f"docpdf doesn't use hidden folders or {_library()} here. Ask the user for a {what} elsewhere.")
+    if _is_shut(path) or _is_shut(os.path.realpath(path)) or _is_shut(true):
+        raise Refused(f"docpdf doesn't use {_closed()} here. Ask the user for a {what} elsewhere.")
     return Path(path)
 
 
-def _library() -> str:
-    return "AppData" if platform.system() == "Windows" else "~/Library"
+def _closed() -> str:
+    also = {"Darwin": " or ~/Library", "Windows": " or AppData"}.get(platform.system(), "")
+    return "hidden folders" + also
 
 
 def _document(arguments: Dict[str, Any], also: tuple = ()) -> Path:
@@ -525,8 +556,12 @@ def settings(app: str, command: List[str]) -> str:
     )
 
 
+_CONFIG = {
+    "Darwin": "~/Library/Application Support/Claude/claude_desktop_config.json",
+    "Windows": "%APPDATA%\\Claude\\claude_desktop_config.json",
+}.get(platform.system(), "~/.config/Claude/claude_desktop_config.json")
 _WHERE = {
-    "claude-desktop": "Add this to Claude Desktop's settings file (Settings, Developer, Edit Config), then restart the app.",
+    "claude-desktop": f"Add this to Claude Desktop's settings file, {_CONFIG}, then quit the app and open it again.",
     "osaurus": "Save this as docpdf.yaml, look at it with: osaurus config plan docpdf.yaml, then: osaurus config apply docpdf.yaml --yes",
 }
 

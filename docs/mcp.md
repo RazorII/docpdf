@@ -14,13 +14,19 @@ Install docpdf and LibreOffice first, as in the [README](../README.md#install). 
 docpdf mcp connect claude-desktop
 ```
 
-In Claude Desktop, open **Settings**, **Developer**, **Edit Config**. What to add depends on what the file holds:
+Open Claude Desktop's settings file in a text editor. If it isn't there, make it.
+
+- On a Mac: `~/Library/Application Support/Claude/claude_desktop_config.json`. Finder hides that folder: choose **Go > Go to Folder** and paste the path without the file name.
+- On Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+- On Linux: `~/.config/Claude/claude_desktop_config.json`
+
+What to add depends on what the file holds:
 
 - **Nothing, or only `{}`:** replace that with what docpdf printed, from the first `{` to the last `}`.
 - **Other settings, but no `mcpServers`:** put only the `"mcpServers": { … }` part inside the outer `{ }`, with a comma between it and what's there.
 - **An `mcpServers` part:** add only the `docpdf` entry to that part, with a comma between it and any server that's already there.
 
-Then restart Claude Desktop.
+Save the file, then quit Claude Desktop and open it again. Closing its window isn't enough.
 
 **Osaurus**
 
@@ -45,7 +51,7 @@ It has to start the command `docpdf mcp` and talk to it over stdio. `docpdf mcp 
 | `convert` | Makes a PDF from one Word document, next to the document or in an existing folder you name, and says what docpdf's checks found |
 | `pages` | Shows pages of a Word document or a PDF as pictures, up to 6 at a time, so the assistant can see how they will print. It saves nothing |
 
-The checks and the converters are the same as on the command line.
+The checks and the converters are the same as on the command line. Some notes name options of the command, and those work only in a terminal.
 
 ## What it doesn't do
 
@@ -56,6 +62,6 @@ The checks and the converters are the same as on the command line.
 
 The app sends what the tools answer to the model it uses: the PDF's path, the findings, which can quote the document, and the pictures of its pages. If that model runs on somebody else's servers, they get those too.
 
-Whether the assistant really sees the pictures depends on the app and the model. In Osaurus 1.0.25 a model that can read pictures sees them in the chat window, but not when an agent is run from outside the app. If the pictures don't arrive, a small model may describe a page it never saw. If it matters, open the PDF yourself.
+Whether the assistant really sees the pictures depends on the app and the model. In Osaurus 1.0.25 a model that can read pictures sees them in the chat window, but not when an agent is run from outside the app. A model that didn't get them may describe a page it never saw. If it matters, open the PDF yourself.
 
 One document is converted at a time, and the others wait. If the app cancels a call, the conversion stops.

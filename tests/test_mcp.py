@@ -217,6 +217,40 @@ def test_the_library_is_shut(system, folder, monkeypatch, tmp_path):
     assert not mcp._is_shut(str(tmp_path / (folder + " 2") / "a.docx")) and not mcp._is_shut(str(tmp_path))
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="only macOS has these names")
+def test_another_name_for_the_home_folder_opens_no_way_in(monkeypatch, tmp_path):
+    home = Path(os.path.realpath(tmp_path))
+    monkeypatch.setenv("HOME", str(home))
+    icloud = home / "Library" / "Mobile Documents" / "com~apple~CloudDocs"
+    for folder in (home / "Library" / "Mail", home / ".hidden", home / "Documents", icloud):
+        folder.mkdir(parents=True)
+        (folder / "a.docx").write_bytes(b"x")
+    other = "/System/Volumes/Data" + str(home)
+    assert os.path.samefile(other, home)
+    for shut in ("Library/Mail/a.docx", ".hidden/a.docx", "library/mail/a.docx"):
+        with pytest.raises(mcp.Refused, match="hidden folders"):
+            mcp._checked(f"{other}/{shut}", "file")
+    with pytest.raises(mcp.Refused, match="hidden folders"):
+        mcp._checked(f"{other}/Library/Mail", "folder")
+    for name in ("Library/Mail", "Library/Mail/a.docx"):
+        found = (home / name).stat()
+        by_number = f"/.vol/{found.st_dev}/{found.st_ino}"
+        if os.path.exists(by_number):
+            with pytest.raises(mcp.Refused, match="hidden folders"):
+                mcp._checked(by_number, "file")
+    for fine in ("Documents/a.docx", "Library/Mobile Documents/com~apple~CloudDocs/a.docx"):
+        mcp._checked(f"{other}/{fine}", "file")
+        mcp._checked(f"{home}/{fine}", "file")
+    closed = home / "Library" / "closed"
+    closed.mkdir(mode=0o300)
+    with pytest.raises(mcp.Refused, match="can't open"):  # macOS doesn't say where it is
+        mcp._checked(f"{other}/Library/closed", "folder")
+    closed.chmod(0o700)
+    monkeypatch.setenv("HOME", other)
+    with pytest.raises(mcp.Refused, match="hidden folders"):
+        mcp._checked(f"{home}/Library/Mail/a.docx", "file")
+
+
 def test_pages_come_as_pictures(app):
     pdf(app.lab / "made.pdf", [line(f"Page {n}") for n in range(1, 8)])
     doc = make_docx(app.docs / "a.docx", ["Some words"], stored_pages=7)

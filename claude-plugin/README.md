@@ -11,7 +11,7 @@ Turns Word documents (.docx, .doc, .rtf, .odt, .docm and templates), or whole fo
 ## What the plugin runs
 
 - The plugin itself is one skill: instructions that tell Claude how to use the `docpdf` command. It has no hooks, no MCP servers and no background processes.
-- It runs one command, `docpdf`, MIT licensed, source at [github.com/RazorII/docpdf](https://github.com/RazorII/docpdf). The plugin doesn't install it: if it's missing, or older than the plugin needs, Claude tells you and points you to the install instructions in docpdf's README.
+- It runs `docpdf`, MIT licensed, source at [github.com/RazorII/docpdf](https://github.com/RazorII/docpdf). To find it, Claude may also ask `uv` where it put it. With a docpdf older than 0.4.0, Claude may use `pdftoppm`, if that's installed, to draw the pages. The plugin doesn't install docpdf: if it's missing, or older than the plugin needs, Claude tells you and points you to the install instructions in docpdf's README.
 - Conversion runs entirely on your machine. docpdf sends nothing anywhere and has no telemetry ([privacy policy](https://github.com/RazorII/docpdf/blob/main/PRIVACY.md)).
 - If f-office, an optional second converter, is there, docpdf also uses it on the same machine. The plugin never adds it.
 - To check how a PDF looks, Claude may render its pages to images on your machine and look at them.
