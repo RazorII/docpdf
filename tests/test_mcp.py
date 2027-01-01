@@ -373,7 +373,9 @@ def test_connect_from_a_module_names_this_python(monkeypatch):
     assert mcp._command() == [os.path.abspath(sys.executable), "-m", "docpdf"]
 
 
-def test_a_real_document(tmp_path, libreoffice):
+def test_a_real_document(tmp_path, libreoffice, monkeypatch):
+    if os.name == "nt":  # the temporary folder is in AppData there, which the server leaves alone
+        monkeypatch.setattr(mcp, "_is_shut", lambda path: False)
     doc = make_docx(tmp_path / "a.docx", ["Some words"], stored_pages=1)
     text = mcp._convert(mcp.Call(1, "convert", {"path": str(doc)}, None))[0]["text"]
     assert (tmp_path / "a.pdf").exists() and "No warnings from docpdf's checks." in text

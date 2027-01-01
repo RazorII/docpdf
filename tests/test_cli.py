@@ -34,6 +34,27 @@ def test_missing_file_fails(tmp_path, capsys, libreoffice):
     assert data["results"][0]["error"] == "file not found."
 
 
+def test_a_star_stands_for_files_on_windows(tmp_path, monkeypatch):
+    for name in ("b.docx", "a.docx", "[1] c.docx", "~$a.docx", ".d.docx", "e.txt"):
+        (tmp_path / name).touch()
+    star, one, none = tmp_path / "*.docx", tmp_path / "[1] ?.docx", tmp_path / "*.odt"
+    monkeypatch.setattr(cli.platform, "system", lambda: "Windows")
+    assert [p.name for p in cli._filled_in([star])] == ["[1] c.docx", "a.docx", "b.docx"]
+    assert [p.name for p in cli._filled_in([one])] == ["[1] c.docx"]
+    assert cli._filled_in([none, tmp_path / "b.docx"]) == [none, tmp_path / "b.docx"]
+    monkeypatch.setattr(cli.platform, "system", lambda: "Linux")
+    assert cli._filled_in([star]) == [star]  # a shell there leaves a star only where nothing fits
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the shells on other systems fill in the names")
+def test_a_star_from_powershell(tmp_path, libreoffice):
+    for name in ("a.docx", "b.docx"):
+        make_docx(tmp_path / name, ["Some words"], stored_pages=1)
+    line = f"& '{sys.executable}' -m docpdf *.docx -o pdfs"
+    done = subprocess.run(["powershell", "-NoProfile", "-Command", line], cwd=tmp_path, capture_output=True, text=True)
+    assert sorted(p.name for p in (tmp_path / "pdfs").glob("*")) == ["a.pdf", "b.pdf"], done.stdout + done.stderr
+
+
 def test_unsupported_type_fails(tmp_path, capsys, libreoffice):
     f = tmp_path / "notes.txt"
     f.write_text("hi")

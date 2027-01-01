@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
+import platform
 import shutil
 import signal
 import sys
@@ -178,7 +180,7 @@ def _main(argv: Optional[List[str]]) -> int:
 
     written: Dict[Path, Path] = {}
     other = _Other() if args.engine == "auto" else None
-    jobs, looked_in, results = _jobs(args.files, args.outdir)
+    jobs, looked_in, results = _jobs(_filled_in(args.files), args.outdir)
     if not args.json:
         for folder in looked_in:
             print(folders.summary(folder), flush=True)
@@ -202,6 +204,21 @@ def _main(argv: Optional[List[str]]) -> int:
 
 
 Job = Tuple[Path, Optional[Path]]  # a document, and the folder its PDF goes into. None: next to the document
+
+
+def _filled_in(paths: List[Path]) -> List[Path]:
+    """The files that a name with * or ? stands for, on Windows. On other systems the shell has done this already."""
+    if platform.system() != "Windows":
+        return paths
+    filled: List[Path] = []
+    for path in paths:
+        found: List[str] = []
+        if "*" in path.name or "?" in path.name:
+            # [ is an ordinary letter in a file's name on Windows. Word keeps a "~$" file beside an open document.
+            found = sorted(glob.glob(str(path).replace("[", "[[]")))
+            found = [name for name in found if not os.path.basename(name).startswith("~$")]
+        filled += map(Path, found) if found else [path]
+    return filled
 
 
 def _jobs(paths: List[Path], outdir: Optional[Path]) -> Tuple[List[Job], List[folders.Folder], List[Result]]:
